@@ -9,7 +9,7 @@ export const bannerRouter = Router();
 // Get all active banners for public
 bannerRouter.get("/", async (_req, res) => {
   try {
-    const banners = await responseCache.getOrSet("banners:public", 60_000, () =>
+    const banners = await responseCache.getOrSet("banners:public", 300_000, () =>
       prisma.banner.findMany({
         where: { isActive: true },
         orderBy: { order: "asc" }

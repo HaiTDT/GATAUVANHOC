@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   api,
   type ExamAttemptState,
@@ -30,6 +30,138 @@ function looksLikePoemHtml(html?: string | null): boolean {
   const avgLen = lines.reduce((sum, l) => sum + l.length, 0) / lines.length;
   return shortCount / lines.length >= 0.75 && avgLen <= 60;
 }
+
+interface ExamTimerBadgeProps {
+  examMode: "PRACTICE" | "STRICT";
+  minutes: number;
+  active: boolean;
+  disabled: boolean;
+  startedAtMsRef: React.MutableRefObject<number | null>;
+  practiceEndMsRef: React.MutableRefObject<number | null>;
+  serverOffsetMsRef: React.MutableRefObject<number>;
+  onTimeUp: (isStrict: boolean) => void;
+}
+
+const ExamTimerBadge = memo(function ExamTimerBadge({
+  examMode,
+  minutes,
+  active,
+  disabled,
+  startedAtMsRef,
+  practiceEndMsRef,
+  serverOffsetMsRef,
+  onTimeUp
+}: ExamTimerBadgeProps) {
+  const [remainingSeconds, setRemainingSeconds] = useState<number>(minutes * 60);
+  const firedRef = useRef(false);
+
+  useEffect(() => {
+    firedRef.current = false;
+    setRemainingSeconds(minutes * 60);
+  }, [minutes, examMode]);
+
+  useEffect(() => {
+    if (disabled) return;
+
+    const tick = () => {
+      if (disabled) return;
+      if (examMode === "STRICT") {
+        if (!active || !startedAtMsRef.current) {
+          setRemainingSeconds(minutes * 60);
+          return;
+        }
+        const approxServerNow = Date.now() + serverOffsetMsRef.current;
+        const endMs = startedAtMsRef.current + minutes * 60000;
+        const rem = Math.max(0, Math.ceil((endMs - approxServerNow) / 1000));
+        setRemainingSeconds(rem);
+        if (rem === 0 && !firedRef.current) {
+          firedRef.current = true;
+          onTimeUp(true);
+        }
+      } else if (practiceEndMsRef.current) {
+        const rem = Math.max(0, Math.ceil((practiceEndMsRef.current - Date.now()) / 1000));
+        setRemainingSeconds(rem);
+        if (rem === 0 && !firedRef.current) {
+          firedRef.current = true;
+          onTimeUp(false);
+        }
+      }
+    };
+
+    tick();
+    const interval = window.setInterval(tick, 500);
+    return () => window.clearInterval(interval);
+  }, [examMode, minutes, active, disabled, startedAtMsRef, practiceEndMsRef, serverOffsetMsRef, onTimeUp]);
+
+  const mins = Math.floor(remainingSeconds / 60);
+  const rem = remainingSeconds % 60;
+  const formatted = `${mins}:${String(rem).padStart(2, "0")}`;
+  const timerUrgent = active && remainingSeconds <= 60;
+  const timerWarn = active && remainingSeconds > 60 && remainingSeconds <= 180;
+
+  return (
+    <div
+      className={`px-5 py-3 rounded-2xl border font-headline font-extrabold text-xl flex items-center gap-2 whitespace-nowrap tabular-nums ${
+        timerUrgent
+          ? "bg-red-50 border-red-300 text-red-700 animate-pulse"
+          : timerWarn
+          ? "bg-amber-50 border-amber-300 text-amber-800"
+          : "bg-pearl border-primary/20 text-primary"
+      }`}
+    >
+      <span className="material-symbols-outlined text-2xl">timer</span>
+      <span>{formatted}</span>
+    </div>
+  );
+});
+
+const ExamReadingPanel = memo(function ExamReadingPanel({
+  sourceAttribution,
+  readingContent,
+  readingNotes,
+  protectSelection
+}: {
+  sourceAttribution?: string | null;
+  readingContent?: string | null;
+  readingNotes?: string | null;
+  protectSelection: boolean;
+}) {
+  const isPoem = useMemo(() => looksLikePoemHtml(readingContent), [readingContent]);
+
+  return (
+    <aside
+      className={`exam-protected-zone bg-white rounded-2xl p-6 md:p-7 border border-stone-200/80 shadow-sm lg:sticky lg:top-28 lg:max-h-[calc(100vh-8rem)] lg:overflow-y-auto ${
+        protectSelection ? "select-none" : ""
+      }`}
+    >
+      <div className="flex items-center gap-2 text-primary font-headline font-bold text-lg pb-3 mb-4 border-b border-stone-100">
+        <span className="material-symbols-outlined">menu_book</span>
+        <h2>Văn bản đọc hiểu</h2>
+      </div>
+
+      {sourceAttribution && (
+        <p className="font-bold text-stone-800 text-sm mb-4">{sourceAttribution}</p>
+      )}
+
+      {readingContent ? (
+        <div
+          className={`font-serif text-[16px] leading-[1.9] text-stone-800 exam-rich ${
+            isPoem ? "exam-poem" : ""
+          }`}
+          dangerouslySetInnerHTML={{ __html: readingContent }}
+        />
+      ) : (
+        <p className="text-sm text-stone-400 italic">Đề này không có văn bản đọc hiểu kèm theo.</p>
+      )}
+
+      {readingNotes && (
+        <div className="mt-5 pt-4 border-t border-stone-100 text-xs text-stone-500 leading-relaxed">
+          {readingNotes}
+        </div>
+      )}
+    </aside>
+  );
+});
 
 interface SavedDraft {
   studentName: string;
@@ -63,7 +195,6 @@ export default function TakeExamPage() {
   const [submitting, setSubmitting] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [result, setResult] = useState<ExamSubmitResult | null>(null);
-  const [remainingSeconds, setRemainingSeconds] = useState<number>(0);
 
   // Refs to prevent stale closures inside browser proctoring & timer callbacks
   const activeRef = useRef(false);
@@ -209,7 +340,6 @@ export default function TakeExamPage() {
         const examData = await api.getExam(examId);
         if (!mounted) return;
         setExam(examData);
-        setRemainingSeconds(examData.minutes * 60);
 
         // Restore local draft if any (sync both React state AND refs immediately)
         try {
@@ -323,7 +453,6 @@ export default function TakeExamPage() {
             startedAtMsRef.current = attemptState.startedAt
               ? Date.parse(attemptState.startedAt)
               : Date.now();
-            setRemainingSeconds(attemptState.remainingSeconds);
 
             if (attemptState.status === "FORCED") {
               setWarningMsg(
@@ -405,39 +534,15 @@ export default function TakeExamPage() {
     [exam, flushDraftToStorage, getLatestAnswersSnapshot, applySubmissionResult]
   );
 
-  // Server-synced countdown clock
-  useEffect(() => {
-    if (!exam || result) return;
-
-    const tick = () => {
-      if (submittingRef.current || resultRef.current) return;
-
-      if (exam.examMode === "STRICT") {
-        if (!activeRef.current || !startedAtMsRef.current) {
-          setRemainingSeconds(exam.minutes * 60);
-          return;
-        }
-        const approxServerNow = Date.now() + serverOffsetMsRef.current;
-        const endMs = startedAtMsRef.current + exam.minutes * 60000;
-        const rem = Math.max(0, Math.ceil((endMs - approxServerNow) / 1000));
-        setRemainingSeconds(rem);
-        if (rem === 0) {
-          setWarningMsg("Đã hết thời gian làm bài. Hệ thống đang tự động nộp bài...");
-          performSubmit(true);
-        }
-      } else if (practiceEndMsRef.current) {
-        const rem = Math.max(0, Math.ceil((practiceEndMsRef.current - Date.now()) / 1000));
-        setRemainingSeconds(rem);
-        if (rem === 0) {
-          performSubmit(true);
-        }
+  const handleTimeUp = useCallback(
+    (isStrict: boolean) => {
+      if (isStrict) {
+        setWarningMsg("Đã hết thời gian làm bài. Hệ thống đang tự động nộp bài...");
       }
-    };
-
-    tick();
-    const interval = window.setInterval(tick, 500);
-    return () => window.clearInterval(interval);
-  }, [exam, result, performSubmit]);
+      performSubmit(true);
+    },
+    [performSubmit]
+  );
 
   // Report proctoring event with 1.7s per-type throttle + atomic answer snapshot
   const reportEvent = useCallback(
@@ -624,12 +729,6 @@ export default function TakeExamPage() {
     } catch {
       setWarningMsg("Trình duyệt không cho phép bật toàn màn hình. Hãy báo giáo viên.");
     }
-  };
-
-  const formatTimer = (sec: number) => {
-    const mins = Math.floor(sec / 60);
-    const rem = sec % 60;
-    return `${mins}:${String(rem).padStart(2, "0")}`;
   };
 
   const answeredMcCount = Object.keys(mcAnswers).length;
@@ -875,8 +974,6 @@ export default function TakeExamPage() {
 
   const strict = exam.examMode === "STRICT";
   const isLocked = strict && !active;
-  const timerUrgent = active && remainingSeconds <= 60;
-  const timerWarn = active && remainingSeconds > 60 && remainingSeconds <= 180;
 
   return (
     <div className="space-y-6">
@@ -930,18 +1027,16 @@ export default function TakeExamPage() {
               Vi phạm: {violations}/{exam.violationLimit}
             </div>
           )}
-          <div
-            className={`px-5 py-3 rounded-2xl border font-headline font-extrabold text-xl flex items-center gap-2 whitespace-nowrap ${
-              timerUrgent
-                ? "bg-red-50 border-red-300 text-red-700 animate-pulse"
-                : timerWarn
-                ? "bg-amber-50 border-amber-300 text-amber-800"
-                : "bg-pearl border-primary/20 text-primary"
-            }`}
-          >
-            <span className="material-symbols-outlined text-2xl">timer</span>
-            <span>{formatTimer(remainingSeconds)}</span>
-          </div>
+          <ExamTimerBadge
+            examMode={exam.examMode}
+            minutes={exam.minutes}
+            active={active}
+            disabled={submitting || Boolean(result)}
+            startedAtMsRef={startedAtMsRef}
+            practiceEndMsRef={practiceEndMsRef}
+            serverOffsetMsRef={serverOffsetMsRef}
+            onTimeUp={handleTimeUp}
+          />
         </div>
       </div>
 
@@ -949,38 +1044,13 @@ export default function TakeExamPage() {
 
       {/* 2-column reading + questions layout */}
       <div className="grid grid-cols-1 lg:grid-cols-[minmax(320px,0.9fr)_minmax(420px,1.1fr)] gap-6 items-start">
-        {/* Left Sticky Reading Panel */}
-        <aside
-          className={`exam-protected-zone bg-white rounded-2xl p-6 md:p-7 border border-stone-200/80 shadow-sm lg:sticky lg:top-28 lg:max-h-[calc(100vh-8rem)] lg:overflow-y-auto ${
-            strict && exam.blockCopy && active ? "select-none" : ""
-          }`}
-        >
-          <div className="flex items-center gap-2 text-primary font-headline font-bold text-lg pb-3 mb-4 border-b border-stone-100">
-            <span className="material-symbols-outlined">menu_book</span>
-            <h2>Văn bản đọc hiểu</h2>
-          </div>
-
-          {exam.sourceAttribution && (
-            <p className="font-bold text-stone-800 text-sm mb-4">{exam.sourceAttribution}</p>
-          )}
-
-          {exam.readingContent ? (
-            <div
-              className={`font-serif text-[16px] leading-[1.9] text-stone-800 exam-rich ${
-                looksLikePoemHtml(exam.readingContent) ? "exam-poem" : ""
-              }`}
-              dangerouslySetInnerHTML={{ __html: exam.readingContent }}
-            />
-          ) : (
-            <p className="text-sm text-stone-400 italic">Đề này không có văn bản đọc hiểu kèm theo.</p>
-          )}
-
-          {exam.readingNotes && (
-            <div className="mt-5 pt-4 border-t border-stone-100 text-xs text-stone-500 leading-relaxed">
-              {exam.readingNotes}
-            </div>
-          )}
-        </aside>
+        {/* Left Sticky Reading Panel (memoized so typing never reconciles reading DOM) */}
+        <ExamReadingPanel
+          sourceAttribution={exam.sourceAttribution}
+          readingContent={exam.readingContent}
+          readingNotes={exam.readingNotes}
+          protectSelection={strict && exam.blockCopy && active}
+        />
 
         {/* Right Interactive Exam Column */}
         <div className="space-y-6">

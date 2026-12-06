@@ -1,27 +1,32 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { ArticleTocItem } from "@/lib/article-utils";
 
 /**
  * Thin warm-gradient scroll progress indicator anchored directly beneath the 72px header.
+ * Uses GPU-composited scaleX transform directly on the DOM node (zero React re-renders during scroll).
  */
 export function ReadingProgressBar() {
-  const [progress, setProgress] = useState(0);
+  const barRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     let rafId = 0;
 
     const update = () => {
+      rafId = 0;
+      const el = barRef.current;
+      if (!el) return;
       const scrollTop = window.scrollY;
       const docHeight = document.documentElement.scrollHeight - window.innerHeight;
-      const pct = docHeight > 0 ? Math.min(100, Math.max(0, (scrollTop / docHeight) * 100)) : 0;
-      setProgress(pct);
+      const ratio = docHeight > 0 ? Math.min(1, Math.max(0, scrollTop / docHeight)) : 0;
+      el.style.transform = `scaleX(${ratio})`;
     };
 
     const onScroll = () => {
-      if (rafId) cancelAnimationFrame(rafId);
-      rafId = requestAnimationFrame(update);
+      if (!rafId) {
+        rafId = requestAnimationFrame(update);
+      }
     };
 
     update();
@@ -40,8 +45,9 @@ export function ReadingProgressBar() {
       className="fixed top-[72px] inset-x-0 z-40 h-[3px] bg-outline-variant/30 pointer-events-none print:hidden"
     >
       <div
-        className="h-full bg-gradient-to-r from-primary via-accent to-secondary transition-[width] duration-75 ease-out"
-        style={{ width: `${progress}%` }}
+        ref={barRef}
+        className="h-full w-full origin-left bg-gradient-to-r from-primary via-accent to-secondary will-change-transform"
+        style={{ transform: "scaleX(0)" }}
       />
     </div>
   );

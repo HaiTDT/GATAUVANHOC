@@ -8,6 +8,8 @@ import {
   TableOfContentsCard
 } from "@/components/ArticleReaderTools";
 
+export const revalidate = 180;
+
 export default async function LessonDetailPage({
   params
 }: {

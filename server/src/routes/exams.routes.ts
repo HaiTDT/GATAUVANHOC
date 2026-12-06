@@ -19,7 +19,7 @@ function handleError(res: any, error: unknown, fallbackMessage: string) {
 examRouter.get("/", optionalAuthenticateJwt, async (req, res) => {
   try {
     if (!req.user) {
-      const exams = await responseCache.getOrSet("exams:published", 30_000, () =>
+      const exams = await responseCache.getOrSet("exams:published", 120_000, () =>
         examService.listPublishedExams()
       );
       res.setHeader("Cache-Control", "public, max-age=30, stale-while-revalidate=120");

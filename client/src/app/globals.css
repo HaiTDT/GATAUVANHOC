@@ -20,9 +20,7 @@ body {
 }
 
 .glass-nav {
-  background: rgba(251, 248, 243, 0.88);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
+  background: rgba(251, 248, 243, 0.97);
 }
 
 .cta-gradient {

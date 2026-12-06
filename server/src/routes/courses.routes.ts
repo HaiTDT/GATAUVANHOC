@@ -9,7 +9,7 @@ export const publicCourseRouter = Router();
 // List active courses (omits heavy `content` column for fast catalog loading)
 publicCourseRouter.get("/", async (_req, res) => {
   try {
-    const courses = await responseCache.getOrSet("courses:public", 60_000, () =>
+    const courses = await responseCache.getOrSet("courses:public", 180_000, () =>
       prisma.course.findMany({
         where: { isActive: true },
         select: {

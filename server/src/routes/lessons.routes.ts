@@ -16,7 +16,7 @@ lessonRouter.get("/", async (req, res) => {
 
     const cacheKey = `lessons:list:${page}:${limit}:${categoryId ?? ""}:${search ?? ""}:${grade ?? ""}`;
 
-    const payload = await responseCache.getOrSet(cacheKey, 30_000, async () => {
+    const payload = await responseCache.getOrSet(cacheKey, 180_000, async () => {
       const where: any = {};
       if (categoryId) {
         where.categoryId = String(categoryId);
@@ -84,7 +84,7 @@ lessonRouter.get("/:idOrSlug", async (req, res) => {
     const { idOrSlug } = req.params;
     const cacheKey = `lessons:detail:${idOrSlug}`;
 
-    const lesson = await responseCache.getOrSet(cacheKey, 60_000, () =>
+    const lesson = await responseCache.getOrSet(cacheKey, 180_000, () =>
       prisma.lesson.findFirst({
         where: {
           OR: [{ id: idOrSlug }, { slug: idOrSlug }]

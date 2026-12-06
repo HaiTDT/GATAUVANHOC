@@ -59,38 +59,38 @@ function serverFetch<T>(path: string, revalidateSeconds = 60): Promise<T> {
 
 export const serverApi = {
   getLessons(params: Record<string, string | number | boolean | undefined> = {}) {
-    return serverFetch<Paginated<Lesson>>(`/api/lessons${toQueryString(params)}`, 60);
+    return serverFetch<Paginated<Lesson>>(`/api/lessons${toQueryString(params)}`, 180);
   },
 
   getLesson(id: string) {
-    return serverFetch<Lesson>(`/api/lessons/${id}`, 60);
+    return serverFetch<Lesson>(`/api/lessons/${id}`, 180);
   },
 
   getCategories() {
-    return serverFetch<Category[]>("/api/categories", 120);
+    return serverFetch<Category[]>("/api/categories", 300);
   },
 
   getCourses() {
-    return serverFetch<Course[]>("/api/courses", 60);
+    return serverFetch<Course[]>("/api/courses", 180);
   },
 
   getCourse(idOrSlug: string) {
-    return serverFetch<Course>(`/api/courses/${idOrSlug}`, 60);
+    return serverFetch<Course>(`/api/courses/${idOrSlug}`, 180);
   },
 
   getBlogs(params: Record<string, string | number | boolean | undefined> = {}) {
-    return serverFetch<Paginated<Blog>>(`/api/blogs${toQueryString(params)}`, 60);
+    return serverFetch<Paginated<Blog>>(`/api/blogs${toQueryString(params)}`, 180);
   },
 
   getBlog(id: string) {
-    return serverFetch<Blog>(`/api/blogs/${id}`, 60);
+    return serverFetch<Blog>(`/api/blogs/${id}`, 180);
   },
 
   getBanners() {
-    return serverFetch<Banner[]>("/api/banners", 120);
+    return serverFetch<Banner[]>("/api/banners", 300);
   },
 
   getExams() {
-    return serverFetch<ExamSummary[]>("/api/exams", 30);
+    return serverFetch<ExamSummary[]>("/api/exams", 60);
   }
 };

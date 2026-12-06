@@ -90,7 +90,7 @@ const handlePrismaError = (error: unknown): never => {
 
 export const categoryService = {
   async getAll() {
-    return responseCache.getOrSet("categories:all", 60_000, () =>
+    return responseCache.getOrSet("categories:all", 300_000, () =>
       prisma.category.findMany({
         orderBy: { createdAt: "desc" }
       })

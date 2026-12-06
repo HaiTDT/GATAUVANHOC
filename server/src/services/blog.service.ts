@@ -119,7 +119,7 @@ export const blogService = {
 
     const cacheKey = `blogs:list:${page}:${limit}:${isActive ?? ""}:${search ?? ""}`;
 
-    return responseCache.getOrSet(cacheKey, 30_000, async () => {
+    return responseCache.getOrSet(cacheKey, 180_000, async () => {
       const where: Prisma.BlogWhereInput = {};
       if (search) {
         where.title = { contains: search, mode: "insensitive" };
@@ -178,7 +178,7 @@ export const blogService = {
 
   async getDetail(id: string) {
     const cacheKey = `blogs:detail:${id}`;
-    const blog = await responseCache.getOrSet(cacheKey, 60_000, () =>
+    const blog = await responseCache.getOrSet(cacheKey, 180_000, () =>
       prisma.blog.findUnique({ where: { id } })
     );
 

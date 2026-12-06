@@ -135,10 +135,10 @@ export function Header() {
   return (
     <>
       <header
-        className={`fixed top-0 inset-x-0 z-50 transition-all duration-300 ${
+        className={`fixed top-0 inset-x-0 z-50 transition-shadow duration-200 transform-gpu ${
           scrolled
-            ? "bg-[#FBF8F3]/95 backdrop-blur-lg border-b border-outline-variant shadow-[0_6px_24px_-12px_rgba(38,28,21,0.14)]"
-            : "bg-[#FBF8F3]/85 backdrop-blur-md border-b border-outline-variant/60"
+            ? "bg-[#FBF8F3]/[0.98] border-b border-outline-variant shadow-[0_6px_24px_-12px_rgba(38,28,21,0.14)]"
+            : "bg-[#FBF8F3]/[0.96] border-b border-outline-variant/65"
         }`}
       >
         {/* Subtle 2px warm editorial accent line at very top (2px + 70px = 72px exact) */}
