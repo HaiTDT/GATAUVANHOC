@@ -1,18 +1,32 @@
 import { Router } from "express";
-import { PrismaClient } from "@prisma/client";
+import { prisma } from "../lib/prisma";
+import { responseCache } from "../lib/cache";
 import { authenticateJwt } from "../middlewares/auth.middleware";
 import { optionalAuthenticateJwt } from "../middlewares/optional-auth.middleware";
 
 export const publicCourseRouter = Router();
-const prisma = new PrismaClient();
 
-// List active courses
-publicCourseRouter.get("/", async (req, res) => {
+// List active courses (omits heavy `content` column for fast catalog loading)
+publicCourseRouter.get("/", async (_req, res) => {
   try {
-    const courses = await prisma.course.findMany({
-      where: { isActive: true },
-      orderBy: { createdAt: "desc" }
-    });
+    const courses = await responseCache.getOrSet("courses:public", 60_000, () =>
+      prisma.course.findMany({
+        where: { isActive: true },
+        select: {
+          id: true,
+          title: true,
+          slug: true,
+          description: true,
+          price: true,
+          imageUrl: true,
+          isActive: true,
+          createdAt: true,
+          updatedAt: true
+        },
+        orderBy: { createdAt: "desc" }
+      })
+    );
+    res.setHeader("Cache-Control", "public, max-age=60, stale-while-revalidate=300");
     res.json(courses);
   } catch (error) {
     res.status(500).json({ error: "Internal server error" });

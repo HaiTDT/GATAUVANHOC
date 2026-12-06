@@ -163,27 +163,32 @@ function DashboardSection({ user, submissions, courses, onTabChange }: any) {
   return (
     <div className="space-y-10 animate-in fade-in slide-in-from-bottom-4 duration-500">
       {/* Welcome Card */}
-      <div className="bg-stone-900 rounded-[3rem] p-8 md:p-12 text-white relative overflow-hidden shadow-2xl shadow-stone-900/20">
-        <div className="absolute top-0 right-0 w-80 h-80 bg-primary/20 rounded-full -mr-40 -mt-40 blur-3xl"></div>
-        <div className="absolute bottom-0 left-0 w-64 h-64 bg-white/5 rounded-full -ml-32 -mb-32 blur-2xl"></div>
-        
+      <div className="academy-gradient rounded-3xl p-8 md:p-10 text-white relative overflow-hidden shadow-editorial">
+        <div className="absolute top-0 right-0 w-72 h-72 bg-white/10 rounded-full -mr-32 -mt-32 blur-3xl pointer-events-none" />
         <div className="relative z-10">
-          <p className="text-primary font-bold text-xs uppercase tracking-[0.2em] mb-4">Ga Tàu Văn Học</p>
-          <h1 className="text-3xl md:text-5xl font-black mb-6">Chào mừng trở lại, <br/>{user.fullName || "Học sinh"}!</h1>
-          <p className="text-stone-400 max-w-md mb-8 leading-relaxed">Tiếp tục hành trình chinh phục kiến thức và hoàn thành các bài tập còn dang dở bạn nhé.</p>
+          <p className="text-amber-200 font-bold text-xs uppercase tracking-[0.2em] mb-3">
+            Ga Tàu Văn Học · Hồ sơ học tập
+          </p>
+          <h1 className="font-serif text-3xl md:text-4xl font-bold mb-4 leading-snug">
+            Chào mừng trở lại, <span className="italic text-amber-100">{user.fullName || "Học sinh"}</span>!
+          </h1>
+          <p className="text-amber-50/85 max-w-lg mb-7 text-sm md:text-base leading-relaxed">
+            Tiếp tục hành trình chinh phục kiến thức Ngữ Văn, hoàn thành bài tập và rèn luyện với kho đề đọc hiểu mỗi ngày.
+          </p>
           
-          <div className="flex gap-4">
-             <button onClick={() => onTabChange("assignments")} className="px-8 py-3 bg-primary text-white rounded-full font-bold shadow-lg shadow-primary/20 hover:scale-105 transition-all">Làm bài ngay</button>
-             <button onClick={() => onTabChange("profile")} className="px-8 py-3 bg-white/10 backdrop-blur-md text-white rounded-full font-bold hover:bg-white/20 transition-all border border-white/10">Sửa hồ sơ</button>
+          <div className="flex flex-wrap gap-3">
+             <button onClick={() => onTabChange("assignments")} className="px-6 py-3 bg-white text-primary-dark rounded-xl font-bold text-sm shadow-md hover:bg-primary-fixed transition-all">Làm bài tập ngay</button>
+             <a href="/exams" className="px-6 py-3 bg-white/15 backdrop-blur-md text-white rounded-xl font-bold text-sm hover:bg-white/25 transition-all border border-white/25">Vào kho luyện đề</a>
+             <button onClick={() => onTabChange("profile")} className="px-6 py-3 bg-white/10 text-white rounded-xl font-bold text-sm hover:bg-white/20 transition-all border border-white/15">Sửa hồ sơ</button>
           </div>
         </div>
       </div>
 
       {/* Stats */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
-        <StatCard icon="auto_stories" label="Khóa học" value={courses.length} color="bg-blue-500" />
-        <StatCard icon="task_alt" label="Bài nộp" value={submissions.length} color="bg-emerald-500" />
-        <StatCard icon="stars" label="Điểm trung bình" value={avgScore} color="bg-amber-500" />
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-5">
+        <StatCard icon="auto_stories" label="Khóa học" value={courses.length} color="bg-primary" />
+        <StatCard icon="task_alt" label="Bài nộp" value={submissions.length} color="bg-secondary" />
+        <StatCard icon="stars" label="Điểm trung bình" value={avgScore} color="bg-accent" />
       </div>
 
       {/* Recent Activity */}
@@ -447,12 +452,12 @@ function FavoritesSection() {
 
 function StatCard({ icon, label, value, color }: any) {
   return (
-    <div className="bg-white p-8 rounded-[2.5rem] border border-stone-100 shadow-xl shadow-stone-200/20 hover:scale-[1.02] transition-all">
-      <div className={`w-14 h-14 ${color} text-white rounded-2xl flex items-center justify-center mb-6 shadow-lg`}>
-        <span className="material-symbols-outlined text-3xl">{icon}</span>
+    <div className="bg-white p-6 rounded-2xl border border-outline-variant/80 shadow-editorial hover:-translate-y-0.5 transition-all">
+      <div className={`w-12 h-12 ${color} text-white rounded-xl flex items-center justify-center mb-4 shadow-sm`}>
+        <span className="material-symbols-outlined text-2xl">{icon}</span>
       </div>
-      <p className="text-stone-400 text-[10px] font-bold uppercase tracking-[0.2em] mb-2">{label}</p>
-      <p className="text-3xl font-black text-stone-900">{value}</p>
+      <p className="text-on-surface-variant text-[11px] font-extrabold uppercase tracking-[0.16em] mb-1">{label}</p>
+      <p className="text-3xl font-extrabold text-on-surface">{value}</p>
     </div>
   );
 }

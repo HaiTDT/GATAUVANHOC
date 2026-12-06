@@ -1,6 +1,7 @@
 import type { NextFunction, Request, Response } from "express";
 import jwt, { type JwtPayload, type Secret } from "jsonwebtoken";
 import { prisma } from "../lib/prisma";
+import { getVerifiedAuthUser } from "../lib/cache";
 
 type AuthJwtPayload = JwtPayload & {
   sub: string;
@@ -34,10 +35,12 @@ export const optionalAuthenticateJwt = async (
       return next();
     }
     
-    const user = await prisma.user.findUnique({
-      where: { id: decoded.sub },
-      select: { id: true, email: true, role: true }
-    });
+    const user = await getVerifiedAuthUser(decoded.sub, () =>
+      prisma.user.findUnique({
+        where: { id: decoded.sub },
+        select: { id: true, email: true, role: true }
+      })
+    );
     
     if (user) {
       req.user = {

@@ -9,7 +9,8 @@
     "start": "node dist/index.js",
     "prisma:generate": "prisma generate",
     "prisma:migrate": "prisma migrate dev",
-    "prisma:studio": "prisma studio"
+    "prisma:studio": "prisma studio",
+    "seed:exams": "tsx prisma/seed-exams.ts"
   },
   "prisma": {
     "seed": "tsx prisma/seed-literature.ts"
@@ -21,20 +22,29 @@
     "@google/generative-ai": "^0.24.1",
     "@prisma/client": "^6.19.3",
     "@types/bcryptjs": "^2.4.6",
+    "@types/compression": "^1.8.1",
     "@types/cors": "^2.8.17",
     "@types/express": "^4.17.21",
     "@types/jsonwebtoken": "^9.0.10",
     "@types/morgan": "^1.9.9",
+    "@types/multer": "^2.3.0",
     "@types/node": "^22.14.0",
+    "@types/pdf-parse": "^1.1.5",
+    "@types/sanitize-html": "^2.16.2",
     "bcryptjs": "^2.4.3",
+    "compression": "^1.8.2",
     "cors": "^2.8.5",
     "dotenv": "^16.5.0",
     "express": "^4.21.2",
     "google-auth-library": "^9.15.1",
     "helmet": "^8.1.0",
     "jsonwebtoken": "^9.0.3",
+    "mammoth": "^1.13.0",
     "morgan": "^1.10.0",
+    "multer": "^2.5.0",
+    "pdf-parse": "^1.1.1",
     "prisma": "^6.6.0",
+    "sanitize-html": "^2.18.2",
     "tsx": "^4.19.3",
     "typescript": "^5.8.3"
   }

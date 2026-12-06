@@ -1,6 +1,7 @@
 import { Prisma } from "@prisma/client";
 import { HttpError } from "../lib/http-error";
 import { prisma } from "../lib/prisma";
+import { responseCache } from "../lib/cache";
 
 type CategoryInput = {
   name?: unknown;
@@ -89,16 +90,20 @@ const handlePrismaError = (error: unknown): never => {
 
 export const categoryService = {
   async getAll() {
-    return prisma.category.findMany({
-      orderBy: { createdAt: "desc" }
-    });
+    return responseCache.getOrSet("categories:all", 60_000, () =>
+      prisma.category.findMany({
+        orderBy: { createdAt: "desc" }
+      })
+    );
   },
 
   async create(input: CategoryInput) {
     try {
-      return await prisma.category.create({
+      const created = await prisma.category.create({
         data: toCategoryCreateData(input)
       });
+      responseCache.invalidatePrefix("categories:");
+      return created;
     } catch (error) {
       handlePrismaError(error);
     }
@@ -106,10 +111,12 @@ export const categoryService = {
 
   async update(id: string, input: CategoryInput) {
     try {
-      return await prisma.category.update({
+      const updated = await prisma.category.update({
         where: { id },
         data: toCategoryUpdateData(input)
       });
+      responseCache.invalidatePrefix("categories:");
+      return updated;
     } catch (error) {
       handlePrismaError(error);
     }
@@ -120,6 +127,7 @@ export const categoryService = {
       await prisma.category.delete({
         where: { id }
       });
+      responseCache.invalidatePrefix("categories:");
     } catch (error) {
       handlePrismaError(error);
     }

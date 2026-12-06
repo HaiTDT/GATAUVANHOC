@@ -1,17 +1,28 @@
 import { Router } from "express";
-import { PrismaClient } from "@prisma/client";
+import { prisma } from "../lib/prisma";
+import { responseCache } from "../lib/cache";
 import { authenticateJwt } from "../middlewares/auth.middleware";
 import { requireAdmin } from "../middlewares/admin.middleware";
 
 export const adminCourseRouter = Router();
-const prisma = new PrismaClient();
 
 adminCourseRouter.use(authenticateJwt, requireAdmin);
 
-// CRUD Courses
-adminCourseRouter.get("/courses", async (req, res) => {
+// CRUD Courses (omits heavy `content` column in list view)
+adminCourseRouter.get("/courses", async (_req, res) => {
   try {
     const courses = await prisma.course.findMany({
+      select: {
+        id: true,
+        title: true,
+        slug: true,
+        description: true,
+        price: true,
+        imageUrl: true,
+        isActive: true,
+        createdAt: true,
+        updatedAt: true
+      },
       orderBy: { createdAt: "desc" }
     });
     res.json(courses);
@@ -46,6 +57,7 @@ adminCourseRouter.post("/courses", async (req, res) => {
         isActive: isActive !== undefined ? isActive : true
       }
     });
+    responseCache.invalidatePrefix("courses:");
     res.status(201).json(course);
   } catch (error: any) {
     res.status(400).json({ error: error.message });
@@ -61,6 +73,7 @@ adminCourseRouter.put("/courses/:id", async (req, res) => {
       where: { id: req.params.id },
       data
     });
+    responseCache.invalidatePrefix("courses:");
     res.json(course);
   } catch (error: any) {
     res.status(400).json({ error: error.message });
@@ -72,6 +85,7 @@ adminCourseRouter.delete("/courses/:id", async (req, res) => {
     await prisma.course.delete({
       where: { id: req.params.id }
     });
+    responseCache.invalidatePrefix("courses:");
     res.status(204).send();
   } catch (error) {
     res.status(500).json({ error: "Internal server error" });

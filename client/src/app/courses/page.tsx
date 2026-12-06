@@ -12,25 +12,31 @@ export default async function CoursesPage() {
 
   return (
     <div className="space-y-12">
-      <header className="text-center space-y-4">
-        <h1 className="text-4xl md:text-5xl font-extrabold font-headline text-stone-900 tracking-tight">
-          Khoá Học <span className="text-primary italic">Chuyên Sâu</span>
+      <header className="rounded-3xl paper-pattern border border-outline-variant/80 p-8 md:p-14 text-center space-y-4">
+        <span className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-secondary-fixed text-secondary text-[11px] font-extrabold uppercase tracking-[0.16em]">
+          Lộ trình bài bản · Có giáo viên đồng hành
+        </span>
+        <h1 className="font-serif text-3xl sm:text-4xl md:text-5xl font-bold text-on-surface tracking-tight">
+          Khóa Học <span className="italic text-primary">Ngữ Văn Chuyên Sâu</span>
         </h1>
-        <p className="text-stone-500 max-w-2xl mx-auto text-lg">
-          Nâng cao kiến thức văn học với các lộ trình bài tập được thiết kế bài bản và có sự đồng hành của giáo viên.
+        <p className="text-on-surface-variant max-w-2xl mx-auto text-sm sm:text-base md:text-lg leading-relaxed">
+          Nâng cao năng lực cảm thụ và làm bài với lộ trình luyện đề, chấm sửa chi tiết và hướng dẫn
+          từng bước từ giáo viên Ga Tàu Văn Học.
         </p>
       </header>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
-        {courses.map((course: any) => (
-          <CourseCard key={course.id} course={course} />
-        ))}
-      </div>
-
-      {courses.length === 0 && (
-        <div className="text-center py-20 bg-white rounded-3xl border border-stone-100 shadow-sm">
-          <span className="material-symbols-outlined text-6xl text-stone-200 mb-4">school</span>
-          <p className="text-stone-500 font-medium">Hiện chưa có khóa học nào mới. Vui lòng quay lại sau!</p>
+      {courses.length === 0 ? (
+        <div className="text-center py-16 bg-white rounded-3xl border border-dashed border-outline-variant shadow-sm">
+          <span className="material-symbols-outlined text-5xl text-outline mb-3 block">school</span>
+          <p className="text-on-surface-variant font-medium text-sm">
+            Hiện chưa có khóa học nào được mở. Vui lòng quay lại sau!
+          </p>
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-7">
+          {courses.map((course: any) => (
+            <CourseCard key={course.id} course={course} />
+          ))}
         </div>
       )}
     </div>
@@ -39,49 +45,62 @@ export default async function CoursesPage() {
 
 function CourseCard({ course }: { course: any }) {
   const courseSlugOrId = encodeURIComponent(course.slug || course.id);
-  
+  const isFree = course.price === 0;
+
   return (
-    <div className="group bg-white rounded-[2rem] overflow-hidden border border-stone-100 shadow-sm hover:shadow-xl hover:-translate-y-1 transition-all duration-300 flex flex-col">
-      <div className="relative aspect-[16/10] overflow-hidden">
+    <article className="group bg-white rounded-2xl overflow-hidden border border-outline-variant/80 shadow-editorial hover:shadow-editorial-hover hover:-translate-y-1 hover:border-primary/40 transition-all duration-300 flex flex-col">
+      <div className="relative aspect-[16/10] overflow-hidden bg-surface-container-low">
         {course.imageUrl ? (
-          <SafeImage 
-            src={course.imageUrl} 
-            alt={course.title} 
-            className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500"
+          <SafeImage
+            src={course.imageUrl}
+            alt={course.title}
+            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
             fill
             sizes="(max-width: 640px) 100vw, (max-width: 768px) 50vw, 33vw"
           />
         ) : (
-          <div className="w-full h-full bg-stone-100 flex items-center justify-center">
-            <span className="material-symbols-outlined text-4xl text-stone-300">image</span>
+          <div className="w-full h-full flex items-center justify-center">
+            <span className="material-symbols-outlined text-5xl text-outline">school</span>
           </div>
         )}
-        <div className="absolute top-4 right-4 bg-white/90 backdrop-blur-sm px-3 py-1 rounded-full text-xs font-extrabold text-primary shadow-sm">
-          {course.price === 0 ? "MIỄN PHÍ" : new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(course.price)}
+
+        <div
+          className={`absolute top-3.5 right-3.5 px-3 py-1 rounded-lg text-xs font-extrabold shadow-sm backdrop-blur-sm ${
+            isFree
+              ? "bg-secondary text-white"
+              : "bg-white/95 text-primary-dark border border-outline-variant"
+          }`}
+        >
+          {isFree
+            ? "MIỄN PHÍ"
+            : new Intl.NumberFormat("vi-VN", { style: "currency", currency: "VND" }).format(
+                course.price
+              )}
         </div>
       </div>
 
-      <div className="p-6 space-y-4 flex flex-col flex-1">
-        <h3 className="text-xl font-bold text-stone-900 line-clamp-2 leading-snug group-hover:text-primary transition-colors">
+      <div className="p-6 space-y-3 flex flex-col flex-1">
+        <h2 className="font-serif text-xl font-bold text-on-surface line-clamp-2 leading-snug group-hover:text-primary transition-colors">
           {course.title}
-        </h3>
-        <p className="text-stone-500 text-sm line-clamp-2 leading-relaxed flex-1">
-          {course.description || "Khóa học chuyên sâu giúp bạn nắm vững kiến thức trọng tâm và rèn luyện kỹ năng làm bài tập văn học."}
+        </h2>
+        <p className="text-on-surface-variant text-sm line-clamp-3 leading-relaxed flex-1">
+          {course.description ||
+            "Khóa học chuyên sâu giúp học sinh nắm vững kiến thức trọng tâm và rèn kỹ năng làm bài Ngữ Văn."}
         </p>
-        
-        <div className="pt-4 flex items-center justify-between border-t border-stone-50 mt-auto">
-          <div className="flex items-center gap-2 text-stone-400 text-xs font-medium">
-             <span className="material-symbols-outlined text-sm">group</span>
-             <span>1.2k học viên</span>
+
+        <div className="pt-4 flex items-center justify-between border-t border-outline-variant/60 mt-auto">
+          <div className="flex items-center gap-1.5 text-secondary text-xs font-bold">
+            <span className="material-symbols-outlined text-[16px]">verified</span>
+            <span>Có giáo viên chấm bài</span>
           </div>
-          <Link 
+          <Link
             href={`/courses/${courseSlugOrId}`}
-            className="px-6 py-2 bg-stone-900 text-white rounded-full text-sm font-bold hover:bg-primary transition-colors shadow-lg shadow-stone-900/10 inline-block text-center"
+            className="px-5 py-2 bg-primary text-white rounded-xl text-xs font-bold hover:bg-primary-dark transition-colors shadow-sm"
           >
-            Chi tiết
+            Xem chi tiết
           </Link>
         </div>
       </div>
-    </div>
+    </article>
   );
 }

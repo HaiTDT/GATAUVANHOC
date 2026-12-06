@@ -29,6 +29,8 @@ export function SafeImage({ src, alt, className, fill, priority, sizes }: SafeIm
     <img 
       src={src} 
       alt={alt} 
+      loading={priority ? "eager" : "lazy"}
+      decoding="async"
       className={`${className || ""} ${fill ? "absolute inset-0 w-full h-full" : ""}`} 
     />
   );

@@ -13,6 +13,7 @@ export const blogController = {
   async getAll(req: Request, res: Response) {
     try {
       const result = await blogService.getAll(req.query);
+      res.setHeader("Cache-Control", "public, max-age=30, stale-while-revalidate=120");
       return res.json(result);
     } catch (error) {
       return handleError(error, res);
@@ -22,6 +23,7 @@ export const blogController = {
   async getDetail(req: Request, res: Response) {
     try {
       const blog = await blogService.getDetail(req.params.id);
+      res.setHeader("Cache-Control", "public, max-age=60, stale-while-revalidate=300");
       return res.json(blog);
     } catch (error) {
       return handleError(error, res);

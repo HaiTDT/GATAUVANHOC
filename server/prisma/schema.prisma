@@ -36,6 +36,8 @@ model User {
   favoriteLessons  FavoriteLesson[]
   addresses        Address[]
   enrollments      Enrollment[]
+  examSubmissions  ExamSubmission[]
+  examAttempts     ExamAttempt[]
   
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
@@ -77,6 +79,7 @@ model Course {
   createdAt   DateTime    @default(now())
   updatedAt   DateTime    @updatedAt
 
+  @@index([isActive, createdAt])
   @@map("courses")
 }
 
@@ -141,6 +144,7 @@ model Lesson {
 
   @@index([categoryId])
   @@index([grade])
+  @@index([isActive, createdAt])
   @@map("lessons")
 }
 
@@ -230,6 +234,7 @@ model Submission {
 
   @@index([userId])
   @@index([assignmentId])
+  @@index([status, createdAt])
   @@map("submissions")
 }
 
@@ -288,6 +293,7 @@ model Blog {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
+  @@index([isActive, createdAt])
   @@map("blogs")
 }
 model Banner {
@@ -301,5 +307,162 @@ model Banner {
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
+  @@index([isActive, order])
   @@map("banners")
+}
+
+enum ExamMode {
+  PRACTICE
+  STRICT
+}
+
+enum ExamQuestionKind {
+  MC
+  ESSAY
+}
+
+enum ExamAttemptStatus {
+  READY
+  ACTIVE
+  FORCED
+  SUBMITTED
+}
+
+model Exam {
+  id                     String           @id @default(uuid())
+  title                  String
+  categoryLabel          String           @default("Đọc hiểu Ngữ văn")
+  sourceAttribution      String?
+  readingNotes           String?          @db.Text
+  readingContent         String           @db.Text
+  minutes                Int              @default(15)
+  published              Boolean          @default(false)
+  examMode               ExamMode         @default(PRACTICE)
+  allowGuest             Boolean          @default(true)
+  showAnswersAfterSubmit Boolean          @default(true)
+  mcMaxScore             Float            @default(4)
+  essayMaxScore          Float            @default(6)
+  violationLimit         Int              @default(3)
+  blockPaste             Boolean          @default(true)
+  blockCopy              Boolean          @default(true)
+  requireFullscreen      Boolean          @default(true)
+  autoSubmit             Boolean          @default(true)
+
+  questions              ExamQuestion[]
+  attempts               ExamAttempt[]
+  submissions            ExamSubmission[]
+
+  createdAt              DateTime         @default(now())
+  updatedAt              DateTime         @updatedAt
+
+  @@index([published, createdAt])
+  @@map("exams")
+}
+
+model ExamQuestion {
+  id           String                 @id @default(uuid())
+  examId       String
+  exam         Exam                   @relation(fields: [examId], references: [id], onDelete: Cascade)
+  kind         ExamQuestionKind
+  prompt       String                 @db.Text
+  options      Json?
+  correctIndex Int?
+  explanation  String?                @db.Text
+  steps        Json?
+  points       Float?
+  sortOrder    Int                    @default(0)
+
+  answers      ExamSubmissionAnswer[]
+
+  createdAt    DateTime               @default(now())
+  updatedAt    DateTime               @updatedAt
+
+  @@index([examId, sortOrder])
+  @@map("exam_questions")
+}
+
+model ExamAttempt {
+  id           String            @id @default(uuid())
+  examId       String
+  exam         Exam              @relation(fields: [examId], references: [id], onDelete: Cascade)
+  token        String            @unique
+  userId       String?
+  user         User?             @relation(fields: [userId], references: [id], onDelete: SetNull)
+  studentName  String?
+  className    String?
+  startedAt    DateTime?
+  status       ExamAttemptStatus @default(READY)
+  forcedAt     DateTime?
+  submittedAt  DateTime?
+  submissionId String?           @unique
+  submission   ExamSubmission?   @relation(fields: [submissionId], references: [id], onDelete: SetNull)
+
+  events       ExamEvent[]
+
+  createdAt    DateTime          @default(now())
+  updatedAt    DateTime          @updatedAt
+
+  @@index([examId])
+  @@index([userId])
+  @@map("exam_attempts")
+}
+
+model ExamEvent {
+  id         String      @id @default(uuid())
+  attemptId  String
+  attempt    ExamAttempt @relation(fields: [attemptId], references: [id], onDelete: Cascade)
+  type       String
+  occurredAt DateTime    @default(now())
+  details    String      @default("")
+
+  @@index([attemptId])
+  @@map("exam_events")
+}
+
+model ExamSubmission {
+  id            String                 @id @default(uuid())
+  examId        String
+  exam          Exam                   @relation(fields: [examId], references: [id], onDelete: Cascade)
+  userId        String?
+  user          User?                  @relation(fields: [userId], references: [id], onDelete: SetNull)
+  studentName   String
+  className     String
+  mcScore       Float                  @default(0)
+  mcMaxScore    Float                  @default(4)
+  essayScore    Float?
+  essayMaxScore Float                  @default(6)
+  totalScore    Float?
+  maxScore      Float                  @default(10)
+  feedback      String?                @db.Text
+  status        SubmissionStatus       @default(PENDING)
+  isLate        Boolean                @default(false)
+  submittedAt   DateTime               @default(now())
+  gradedAt      DateTime?
+
+  attempt       ExamAttempt?
+  answers       ExamSubmissionAnswer[]
+
+  createdAt     DateTime               @default(now())
+  updatedAt     DateTime               @updatedAt
+
+  @@index([examId])
+  @@index([userId])
+  @@map("exam_submissions")
+}
+
+model ExamSubmissionAnswer {
+  id            String         @id @default(uuid())
+  submissionId  String
+  submission    ExamSubmission @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+  questionId    String
+  question      ExamQuestion   @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  selectedIndex Int?
+  isCorrect     Boolean?
+  stepResponses Json?
+  pointsEarned  Float?
+
+  @@unique([submissionId, questionId])
+  @@index([submissionId])
+  @@index([questionId])
+  @@map("exam_submission_answers")
 }

@@ -2,6 +2,30 @@ import Link from "next/link";
 import { SafeImage } from "@/components/SafeImage";
 import { serverApi } from "@/lib/api-server";
 import { InboxButton } from "@/components/InboxButton";
+import { LessonCard } from "@/components/LessonCard";
+
+const LEARNING_PILLARS = [
+  {
+    icon: "menu_book",
+    title: "Bài giảng trọng tâm",
+    desc: "Phân tích tác phẩm mạch lạc theo chương trình THCS & THPT."
+  },
+  {
+    icon: "quiz",
+    title: "Đề đọc hiểu 2 cột",
+    desc: "Văn bản ghim song song câu hỏi, tự chấm trắc nghiệm tức thì."
+  },
+  {
+    icon: "edit_note",
+    title: "Tự luận theo khung",
+    desc: "Gợi ý lập luận từng bước giúp học sinh viết sâu và đủ ý."
+  },
+  {
+    icon: "workspace_premium",
+    title: "Giáo viên chấm bài",
+    desc: "Nhận điểm chi tiết và lời khuyên cá nhân hóa sau mỗi bài nộp."
+  }
+];
 
 export default async function Home() {
   let lessons: any[] = [];
@@ -24,133 +48,221 @@ export default async function Home() {
   const activeBanner = banners.length > 0 ? banners[0] : null;
 
   return (
-    <>
-      {/* PHẦN 1: HERO BANNER */}
-      <section className="mb-12 md:mb-24">
-        <div className="relative rounded-xl overflow-hidden bg-surface-container-low min-h-[300px] md:min-h-[500px] flex items-center">
+    <div className="space-y-16 md:space-y-24">
+      {/* 1. EDITORIAL HERO SECTION */}
+      <section className="space-y-6">
+        <div className="relative rounded-3xl overflow-hidden bg-surface-container border border-outline-variant/80 shadow-editorial min-h-[380px] md:min-h-[480px] flex items-center">
           <div className="absolute inset-0 z-0">
-            <SafeImage 
-              className="object-cover opacity-90"
-              alt="banner background"
-              src={activeBanner?.imageUrl || "https://images.unsplash.com/photo-1457369804613-52c61a468e7d?auto=format&fit=crop&q=80"} 
+            <SafeImage
+              className="object-cover"
+              alt="Ga Tàu Văn Học – Hành trình tri thức"
+              src={
+                activeBanner?.imageUrl ||
+                "https://images.unsplash.com/photo-1457369804613-52c61a468e7d?auto=format&fit=crop&q=80&w=1600"
+              }
               fill
               priority
               sizes="100vw"
             />
-            <div className="absolute inset-0 bg-gradient-to-r from-pearl/90 via-pearl/40 to-transparent md:from-pearl/80 z-10"></div>
+            <div className="absolute inset-0 bg-gradient-to-r from-[#FBF8F3] via-[#FBF8F3]/92 to-[#FBF8F3]/25 md:to-transparent z-10" />
           </div>
-          <div className="relative z-20 w-full md:w-3/4 lg:w-1/2 p-6 md:p-12 lg:p-20">
-            <span
-              className="inline-block px-3 py-1 bg-brand-dark text-white text-[10px] md:text-xs font-bold tracking-widest uppercase mb-4 md:mb-6 rounded-full">
-              HỌC TẬP CHỦ ĐỘNG
+
+          <div className="relative z-20 w-full md:w-3/4 lg:w-3/5 p-7 sm:p-10 md:p-14 lg:p-16">
+            <span className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-secondary-fixed text-secondary border border-secondary/20 text-[11px] font-extrabold tracking-[0.16em] uppercase mb-5">
+              <span className="w-1.5 h-1.5 rounded-full bg-secondary" />
+              Học tập chủ động · Ngữ Văn THCS & THPT
             </span>
-            <h1 className="font-headline text-3xl md:text-5xl lg:text-6xl font-extrabold text-brand-dark leading-tight mb-4 md:mb-6">
-              {activeBanner?.title || <>Hành trình khám phá<br /><span className="italic font-light">Tri thức Văn học</span></>}
+
+            <h1 className="font-serif text-3xl sm:text-4xl md:text-5xl lg:text-[54px] font-bold text-on-surface leading-[1.15] tracking-tight mb-5">
+              {activeBanner?.title || (
+                <>
+                  Hành trình khám phá{" "}
+                  <span className="italic text-primary font-semibold">Tri thức Văn học</span>
+                </>
+              )}
             </h1>
-            <p className="text-on-surface text-sm md:text-lg mb-6 md:mb-8 max-w-md leading-relaxed">
-              {activeBanner?.subtitle || "Nền tảng học tập chuyên sâu môn Ngữ Văn, giúp học sinh nắm vững kiến thức và rèn luyện kỹ năng làm bài hiệu quả."}
+
+            <p className="text-on-surface-variant text-sm sm:text-base md:text-lg mb-8 max-w-xl leading-relaxed">
+              {activeBanner?.subtitle ||
+                "Nền tảng học tập chuyên sâu môn Ngữ Văn — kết hợp bài giảng chuẩn mực, kho đề đọc hiểu song song và khung luyện viết tự luận từng bước."}
             </p>
-            <div className="flex flex-col sm:flex-row gap-3 md:gap-4">
-              <Link href={activeBanner?.linkUrl || "/lessons"}
-                className="text-center bg-brand text-brand-dark px-8 py-3 md:py-4 rounded-full font-bold text-xs md:text-sm shadow-xl hover:scale-105 transition-transform inline-block border-2 border-brand-dark/10">
-                VÀO HỌC NGAY
+
+            <div className="flex flex-col sm:flex-row flex-wrap gap-3">
+              <Link
+                href={activeBanner?.linkUrl || "/lessons"}
+                className="inline-flex items-center justify-center gap-2 cta-gradient text-white px-7 py-3.5 rounded-xl font-bold text-sm shadow-md hover:opacity-95 transition-all"
+              >
+                <span>Khám phá bài học</span>
+                <span className="material-symbols-outlined text-[18px]">arrow_forward</span>
+              </Link>
+              <Link
+                href="/exams"
+                className="inline-flex items-center justify-center gap-2 bg-secondary text-white px-6 py-3.5 rounded-xl font-bold text-sm shadow-sm hover:bg-secondary-dark transition-colors"
+              >
+                <span className="material-symbols-outlined text-[18px]">quiz</span>
+                <span>Vào kho luyện đề</span>
               </Link>
               <InboxButton />
             </div>
           </div>
         </div>
+
+        {/* 4 Learning Pillars */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          {LEARNING_PILLARS.map((item) => (
+            <div
+              key={item.title}
+              className="bg-white rounded-2xl p-5 border border-outline-variant/80 shadow-sm flex items-start gap-3.5"
+            >
+              <div className="w-10 h-10 rounded-xl bg-primary-fixed text-primary flex items-center justify-center shrink-0">
+                <span className="material-symbols-outlined text-[22px]">{item.icon}</span>
+              </div>
+              <div>
+                <h2 className="font-bold text-on-surface text-sm">{item.title}</h2>
+                <p className="text-xs text-on-surface-variant mt-1 leading-relaxed">{item.desc}</p>
+              </div>
+            </div>
+          ))}
+        </div>
       </section>
 
-      {/* PHẦN BÀI HỌC NỔI BẬT */}
-      <section className="mb-12 md:mb-24">
-        <div className="flex flex-col md:flex-row justify-between items-start md:items-end mb-8 md:mb-12 gap-4">
+      {/* 2. FEATURED LESSONS */}
+      <section>
+        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-end mb-8 gap-4">
           <div>
-            <span className="text-brand-dark font-bold tracking-widest text-[10px] md:text-xs uppercase">BÀI HỌC TRỌNG TÂM</span>
-            <h2 className="font-headline text-2xl md:text-4xl font-extrabold text-brand-dark mt-2">Bài học mới nhất</h2>
+            <span className="text-secondary font-extrabold tracking-[0.16em] text-[11px] uppercase">
+              Bài học trọng tâm
+            </span>
+            <h2 className="font-serif text-2xl sm:text-3xl md:text-4xl font-bold text-on-surface mt-1.5">
+              Bài học mới cập nhật
+            </h2>
           </div>
-          <Link href="/lessons" className="text-brand-dark text-sm font-bold flex items-center gap-2 hover:translate-x-2 transition-transform">
-            Xem tất cả <span className="material-symbols-outlined">arrow_forward</span>
+          <Link
+            href="/lessons"
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-surface-container-low border border-outline-variant text-primary text-xs sm:text-sm font-bold hover:bg-primary-fixed transition-colors"
+          >
+            <span>Xem tất cả bài học</span>
+            <span className="material-symbols-outlined text-[18px]">arrow_forward</span>
           </Link>
         </div>
 
-        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 md:gap-8">
-          {lessons.length === 0 ? (
-            <div className="col-span-2 md:col-span-3 lg:col-span-4 text-center py-12 text-on-surface-variant font-medium text-sm border border-dashed rounded-xl">
-              Chưa có bài học nào.
-            </div>
-          ) : (
-            lessons.map((lesson: any) => (
-              <Link key={lesson.id} href={`/lessons/${lesson.id}`} className="group bg-surface-container-lowest rounded-xl overflow-hidden organic-shadow flex flex-col hover:-translate-y-2 transition-transform duration-300 cursor-pointer border border-outline-variant/30">
-                <div className="block aspect-[4/3] overflow-hidden bg-surface-container-low relative">
-                  <SafeImage 
-                    className="object-cover group-hover:scale-110 transition-transform duration-500"
-                    alt={lesson.title} 
-                    src={lesson.imageUrl || 'https://images.unsplash.com/photo-1457369804613-52c61a468e7d?auto=format&fit=crop&q=80'} 
+        {lessons.length === 0 ? (
+          <div className="text-center py-14 text-on-surface-variant font-medium text-sm bg-white border border-dashed border-outline-variant rounded-2xl">
+            Chưa có bài học nào được đăng tải.
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+            {lessons.map((lesson: any) => (
+              <LessonCard key={lesson.id} lesson={lesson} />
+            ))}
+          </div>
+        )}
+      </section>
+
+      {/* 3. EXAM STUDIO SPOTLIGHT */}
+      <section className="relative overflow-hidden rounded-3xl academy-gradient text-white p-8 md:p-12 shadow-editorial">
+        <div className="absolute -right-20 -top-20 w-72 h-72 rounded-full bg-white/10 blur-3xl pointer-events-none" />
+        <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-8">
+          <div className="max-w-2xl space-y-3">
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/15 text-amber-100 text-[11px] font-bold uppercase tracking-[0.18em]">
+              <span className="material-symbols-outlined text-sm">auto_stories</span>
+              Trạm luyện đề tương tác
+            </span>
+            <h2 className="font-serif text-2xl sm:text-3xl md:text-4xl font-bold leading-snug">
+              Luyện đề đọc hiểu chuẩn cấu trúc — chấm điểm tức thì
+            </h2>
+            <p className="text-amber-50/90 text-sm md:text-base leading-relaxed">
+              Đọc ngữ liệu ghim song song cùng câu hỏi trắc nghiệm và tự luận gợi ý từng bước. Hỗ trợ
+              cả chế độ Luyện tập xem đáp án và Kiểm tra nghiêm ngặt có đồng hồ đếm ngược.
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-3 shrink-0">
+            <Link
+              href="/exams"
+              className="inline-flex items-center gap-2 px-7 py-3.5 rounded-xl bg-white text-primary-dark font-extrabold text-sm shadow-lg hover:bg-primary-fixed transition-colors"
+            >
+              <span>Thử sức ngay</span>
+              <span className="material-symbols-outlined text-[18px]">arrow_forward</span>
+            </Link>
+            <Link
+              href="/courses"
+              className="inline-flex items-center gap-2 px-6 py-3.5 rounded-xl bg-white/15 border border-white/25 text-white font-bold text-sm hover:bg-white/25 transition-colors"
+            >
+              Xem khóa học
+            </Link>
+          </div>
+        </div>
+      </section>
+
+      {/* 4. EDITORIAL KNOWLEDGE BLOG */}
+      <section>
+        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-end mb-8 gap-4">
+          <div>
+            <span className="text-secondary font-extrabold tracking-[0.16em] text-[11px] uppercase">
+              Bí quyết học tập
+            </span>
+            <h2 className="font-serif text-2xl sm:text-3xl md:text-4xl font-bold text-on-surface mt-1.5">
+              Blog kiến thức Ngữ Văn
+            </h2>
+          </div>
+          <Link
+            href="/blogs"
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-surface-container-low border border-outline-variant text-primary text-xs sm:text-sm font-bold hover:bg-primary-fixed transition-colors"
+          >
+            <span>Xem tất cả bài viết</span>
+            <span className="material-symbols-outlined text-[18px]">arrow_forward</span>
+          </Link>
+        </div>
+
+        {blogs.length === 0 ? (
+          <div className="text-center py-14 text-on-surface-variant bg-white rounded-2xl border border-outline-variant border-dashed text-sm">
+            Chưa có bài viết kiến thức nào.
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 md:gap-8">
+            {blogs.map((blog: any) => (
+              <Link
+                key={blog.id}
+                href={`/blogs/${blog.id}`}
+                className="group bg-white rounded-2xl overflow-hidden border border-outline-variant/80 shadow-editorial hover:shadow-editorial-hover hover:-translate-y-1 transition-all flex flex-col"
+              >
+                <div className="aspect-[16/10] overflow-hidden bg-surface-container-low relative">
+                  <SafeImage
+                    src={
+                      blog.imageUrl ||
+                      "https://images.unsplash.com/photo-1456513080510-7bf3a84b82f8?auto=format&fit=crop&q=80&w=800"
+                    }
+                    alt={blog.title}
                     fill
-                    sizes="(max-width: 640px) 50vw, (max-width: 768px) 33vw, 25vw"
+                    sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
+                    className="object-cover group-hover:scale-105 transition-transform duration-500"
                   />
                 </div>
-                <div className="p-4 flex flex-col flex-1">
-                  <span className="text-xs text-brand-dark opacity-70 mb-1 font-bold">{lesson.category?.name || "Bài học"}</span>
-                  <h3 className="font-bold text-brand-dark text-sm md:text-base mb-2 group-hover:underline line-clamp-2 leading-snug">{lesson.title}</h3>
-                  <div className="flex items-center justify-between mt-auto pt-2 text-brand-dark font-bold text-sm">
-                    <span>Học ngay</span>
-                    <span className="material-symbols-outlined text-[16px]">menu_book</span>
+                <div className="p-6 flex flex-col flex-1">
+                  <div className="flex items-center gap-2 text-[11px] font-bold text-secondary uppercase tracking-wider mb-2.5">
+                    <span>Kiến thức Văn học</span>
+                    <span className="text-outline">•</span>
+                    <span className="text-on-surface-variant font-semibold">
+                      {new Date(blog.createdAt).toLocaleDateString("vi-VN")}
+                    </span>
                   </div>
-                </div>
-              </Link>
-            ))
-          )}
-        </div>
-      </section>
-
-      {/* PHẦN 3: BLOG KIẾN THỨC */}
-      <section className="mb-12 md:mb-24">
-        <div className="flex flex-col md:flex-row justify-between items-start md:items-end mb-8 md:mb-12 gap-4">
-          <div>
-            <span className="text-brand-dark font-bold tracking-widest text-[10px] md:text-xs uppercase">BÍ QUYẾT HỌC TẬP</span>
-            <h2 className="font-headline text-2xl md:text-4xl font-extrabold text-brand-dark mt-2">Blog kiến thức</h2>
-          </div>
-          <Link href="/blogs" className="text-brand-dark text-sm font-bold flex items-center gap-2 hover:translate-x-2 transition-transform">
-            Xem tất cả bài viết <span className="material-symbols-outlined">arrow_forward</span>
-          </Link>
-        </div>
-        
-        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-6 md:gap-8">
-          {blogs.length === 0 ? (
-             <div className="col-span-1 sm:col-span-2 md:col-span-3 text-center py-12 text-slate-500 bg-surface-container-lowest rounded-xl border border-surface-container border-dashed text-sm">
-                Chưa có bài viết nào.
-             </div>
-          ) : (
-            blogs.map((blog: any) => (
-              <Link key={blog.id} href={`/blogs/${blog.id}`} className="group cursor-pointer">
-                <article>
-                  <div className="aspect-[16/10] rounded-xl overflow-hidden mb-4 md:mb-6 bg-surface-container-low organic-shadow relative">
-                    <SafeImage 
-                      src={blog.imageUrl || "https://images.unsplash.com/photo-1457369804613-52c61a468e7d?auto=format&fit=crop&q=80"} 
-                      alt={blog.title}
-                      fill
-                      sizes="(max-width: 640px) 100vw, (max-width: 768px) 50vw, 33vw"
-                      className="object-cover group-hover:scale-105 transition-transform duration-700" 
-                    />
-                  </div>
-                  <div className="flex items-center gap-4 text-[10px] md:text-xs font-bold text-brand-dark opacity-60 mb-2 md:mb-3 uppercase tracking-wider">
-                    <span>Kiến thức</span>
-                    <span>•</span>
-                    <span>{new Date(blog.createdAt).toLocaleDateString('vi-VN')}</span>
-                  </div>
-                  <h3 className="font-headline text-lg md:text-xl font-bold text-brand-dark mb-2 md:mb-3 group-hover:text-brand-dark/80 transition-colors line-clamp-2">
+                  <h3 className="font-serif text-lg md:text-xl font-bold text-on-surface mb-2.5 group-hover:text-primary transition-colors line-clamp-2 leading-snug">
                     {blog.title}
                   </h3>
-                  <p className="text-slate-600 line-clamp-2 md:line-clamp-3 text-xs md:text-sm leading-relaxed">
-                    {blog.excerpt || blog.content.replace(/<[^>]*>?/gm, '').substring(0, 150) + "..."}
+                  <p className="text-on-surface-variant line-clamp-3 text-sm leading-relaxed mb-5">
+                    {blog.excerpt ||
+                      (blog.content || "").replace(/<[^>]*>?/gm, "").substring(0, 150) + "..."}
                   </p>
-                </article>
+                  <span className="mt-auto inline-flex items-center gap-1.5 text-primary font-bold text-xs uppercase tracking-wider group-hover:gap-2.5 transition-all">
+                    Đọc tiếp
+                    <span className="material-symbols-outlined text-sm">arrow_forward</span>
+                  </span>
+                </div>
               </Link>
-            ))
-          )}
-        </div>
+            ))}
+          </div>
+        )}
       </section>
-    </>
+    </div>
   );
 }

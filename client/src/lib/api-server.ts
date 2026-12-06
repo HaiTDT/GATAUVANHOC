@@ -1,4 +1,13 @@
-import { type Lesson, type Course, type Blog, type Banner, type Category, type Paginated } from "./api";
+import { cache } from "react";
+import {
+  type Lesson,
+  type Course,
+  type Blog,
+  type Banner,
+  type Category,
+  type ExamSummary,
+  type Paginated
+} from "./api";
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000";
 
@@ -15,26 +24,22 @@ const toQueryString = (params: Record<string, string | number | boolean | undefi
   return query ? `?${query}` : "";
 };
 
-// Reusable fetch function for server components
-async function serverFetch<T>(path: string, options: RequestInit = {}): Promise<T> {
+// Per-request deduplicated fetch for Server Components with ISR revalidation
+const cachedServerGet = cache(async (path: string, revalidateSeconds: number) => {
   const url = `${API_BASE_URL}${path}`;
-  
-  // Set a 15-second timeout for server-side fetches to avoid blocking Vercel builds
+
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), 15000);
 
-  const defaultOptions: RequestInit = {
-    next: { revalidate: 60 },
-    signal: controller.signal,
-    ...options,
-  };
-
   try {
-    const response = await fetch(url, defaultOptions);
+    const response = await fetch(url, {
+      next: { revalidate: revalidateSeconds },
+      signal: controller.signal
+    });
     clearTimeout(timeoutId);
 
     if (response.status === 204) {
-      return undefined as T;
+      return undefined;
     }
 
     if (!response.ok) {
@@ -46,38 +51,46 @@ async function serverFetch<T>(path: string, options: RequestInit = {}): Promise<
     clearTimeout(timeoutId);
     throw error;
   }
+});
+
+function serverFetch<T>(path: string, revalidateSeconds = 60): Promise<T> {
+  return cachedServerGet(path, revalidateSeconds) as Promise<T>;
 }
 
 export const serverApi = {
   getLessons(params: Record<string, string | number | boolean | undefined> = {}) {
-    return serverFetch<Paginated<Lesson>>(`/api/lessons${toQueryString(params)}`);
+    return serverFetch<Paginated<Lesson>>(`/api/lessons${toQueryString(params)}`, 60);
   },
 
   getLesson(id: string) {
-    return serverFetch<Lesson>(`/api/lessons/${id}`);
+    return serverFetch<Lesson>(`/api/lessons/${id}`, 60);
   },
 
   getCategories() {
-    return serverFetch<Category[]>("/api/categories");
+    return serverFetch<Category[]>("/api/categories", 120);
   },
 
   getCourses() {
-    return serverFetch<Course[]>("/api/courses");
+    return serverFetch<Course[]>("/api/courses", 60);
   },
 
   getCourse(idOrSlug: string) {
-    return serverFetch<Course>(`/api/courses/${idOrSlug}`);
+    return serverFetch<Course>(`/api/courses/${idOrSlug}`, 60);
   },
 
   getBlogs(params: Record<string, string | number | boolean | undefined> = {}) {
-    return serverFetch<Paginated<Blog>>(`/api/blogs${toQueryString(params)}`);
+    return serverFetch<Paginated<Blog>>(`/api/blogs${toQueryString(params)}`, 60);
   },
 
   getBlog(id: string) {
-    return serverFetch<Blog>(`/api/blogs/${id}`);
+    return serverFetch<Blog>(`/api/blogs/${id}`, 60);
   },
 
   getBanners() {
-    return serverFetch<Banner[]>("/api/banners");
+    return serverFetch<Banner[]>("/api/banners", 120);
+  },
+
+  getExams() {
+    return serverFetch<ExamSummary[]>("/api/exams", 30);
   }
 };

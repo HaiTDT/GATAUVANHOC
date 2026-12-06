@@ -1,6 +1,7 @@
 import { Prisma } from "@prisma/client";
 import { HttpError } from "../lib/http-error";
 import { prisma } from "../lib/prisma";
+import { responseCache } from "../lib/cache";
 
 type BlogInput = {
   title?: unknown;
@@ -105,65 +106,107 @@ const getPagination = (query: BlogQuery) => {
   return { page, limit, skip: (page - 1) * limit };
 };
 
+const makeExcerptFromContent = (content: string) => {
+  const plain = content.replace(/<[^>]*>?/gm, " ").replace(/&nbsp;/g, " ").replace(/\s+/g, " ").trim();
+  return plain.length > 160 ? `${plain.slice(0, 160)}...` : plain;
+};
+
 export const blogService = {
   async getAll(query: BlogQuery) {
-    const where: Prisma.BlogWhereInput = {};
     const search = toOptionalString(query.search);
     const isActive = toOptionalBoolean(query.isActive, "isActive");
-
-    if (search) {
-      where.title = { contains: search, mode: "insensitive" };
-    }
-    if (isActive !== undefined) {
-      where.isActive = isActive;
-    }
-
     const { page, limit, skip } = getPagination(query);
 
-    const [blogs, total] = await Promise.all([
-      prisma.blog.findMany({
-        where,
-        orderBy: { createdAt: "desc" },
-        skip,
-        take: limit
-      }),
-      prisma.blog.count({ where })
-    ]);
+    const cacheKey = `blogs:list:${page}:${limit}:${isActive ?? ""}:${search ?? ""}`;
 
-    return {
-      data: blogs,
-      meta: {
-        page,
-        limit,
-        total,
-        totalPages: Math.ceil(total / limit)
+    return responseCache.getOrSet(cacheKey, 30_000, async () => {
+      const where: Prisma.BlogWhereInput = {};
+      if (search) {
+        where.title = { contains: search, mode: "insensitive" };
       }
-    };
+      if (isActive !== undefined) {
+        where.isActive = isActive;
+      }
+
+      const [blogs, total] = await Promise.all([
+        prisma.blog.findMany({
+          where,
+          select: {
+            id: true,
+            title: true,
+            excerpt: true,
+            imageUrl: true,
+            isActive: true,
+            createdAt: true,
+            updatedAt: true
+          },
+          orderBy: { createdAt: "desc" },
+          skip,
+          take: limit
+        }),
+        prisma.blog.count({ where })
+      ]);
+
+      // Only pull content for legacy rows that lack an excerpt, then strip heavy content before returning
+      const missingExcerptIds = blogs.filter((b) => !b.excerpt).map((b) => b.id);
+      const fallbackExcerpts = new Map<string, string>();
+      if (missingExcerptIds.length > 0) {
+        const rows = await prisma.blog.findMany({
+          where: { id: { in: missingExcerptIds } },
+          select: { id: true, content: true }
+        });
+        for (const r of rows) {
+          fallbackExcerpts.set(r.id, makeExcerptFromContent(r.content));
+        }
+      }
+
+      return {
+        data: blogs.map((b) => ({
+          ...b,
+          excerpt: b.excerpt || fallbackExcerpts.get(b.id) || "",
+          content: ""
+        })),
+        meta: {
+          page,
+          limit,
+          total,
+          totalPages: Math.ceil(total / limit)
+        }
+      };
+    });
   },
 
   async getDetail(id: string) {
-    const blog = await prisma.blog.findUnique({
-      where: { id }
-    });
+    const cacheKey = `blogs:detail:${id}`;
+    const blog = await responseCache.getOrSet(cacheKey, 60_000, () =>
+      prisma.blog.findUnique({ where: { id } })
+    );
 
     if (!blog) {
+      responseCache.invalidate(cacheKey);
       throw new HttpError("Blog not found", 404);
     }
     return blog;
   },
 
   async create(input: BlogInput) {
-    return prisma.blog.create({
-      data: toBlogCreateData(input)
-    });
+    const data = toBlogCreateData(input);
+    if (!data.excerpt && typeof data.content === "string") {
+      data.excerpt = makeExcerptFromContent(data.content);
+    }
+    const created = await prisma.blog.create({ data });
+    responseCache.invalidatePrefix("blogs:");
+    return created;
   },
 
   async update(id: string, input: BlogInput) {
     try {
-      return await prisma.blog.update({
+      const updated = await prisma.blog.update({
         where: { id },
         data: toBlogUpdateData(input)
       });
+      responseCache.invalidatePrefix("blogs:");
+      return updated;
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2025") {
         throw new HttpError("Blog not found", 404);
@@ -177,6 +220,7 @@ export const blogService = {
       await prisma.blog.delete({
         where: { id }
       });
+      responseCache.invalidatePrefix("blogs:");
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2025") {
         throw new HttpError("Blog not found", 404);

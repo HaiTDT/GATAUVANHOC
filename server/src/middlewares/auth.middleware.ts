@@ -2,6 +2,7 @@ import type { Role } from "@prisma/client";
 import type { NextFunction, Request, Response } from "express";
 import jwt, { type JwtPayload, type Secret } from "jsonwebtoken";
 import { prisma } from "../lib/prisma";
+import { getVerifiedAuthUser } from "../lib/cache";
 
 type AuthJwtPayload = JwtPayload & {
   sub: string;
@@ -48,12 +49,14 @@ export const authenticateJwt = async (
       });
     }
     
-    // Verify user actually exists in DB (prevents 500 errors on DB reset)
-    const user = await prisma.user.findUnique({
-      where: { id: decoded.sub },
-      select: { id: true }
-    });
-    
+    // Verify user exists using short TTL cache (avoids DB roundtrip on every request)
+    const user = await getVerifiedAuthUser(decoded.sub, () =>
+      prisma.user.findUnique({
+        where: { id: decoded.sub },
+        select: { id: true, email: true, role: true }
+      })
+    );
+
     if (!user) {
       return res.status(401).json({
         message: "User no longer exists"
@@ -61,9 +64,9 @@ export const authenticateJwt = async (
     }
 
     req.user = {
-      id: decoded.sub,
-      email: decoded.email,
-      role: decoded.role
+      id: user.id,
+      email: user.email,
+      role: user.role as Role
     };
 
     return next();

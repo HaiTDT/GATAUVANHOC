@@ -1,7 +1,5 @@
-import { PrismaClient, Prisma } from "@prisma/client";
+import { prisma } from "../lib/prisma";
 import { HttpError } from "../lib/http-error";
-
-const prisma = new PrismaClient();
 
 export const adminService = {
   async getSubmissions(query: any) {
@@ -78,34 +76,54 @@ export const adminService = {
   },
 
   async getDashboard() {
-    const [totalStudents, totalLessons, pendingSubmissions, gradedSubmissions] = await Promise.all([
+    const today = new Date();
+    const startWindow = new Date(today);
+    startWindow.setDate(startWindow.getDate() - 6);
+    startWindow.setHours(0, 0, 0, 0);
+
+    // Run ALL dashboard queries in a single parallel batch instead of 7 sequential loop queries
+    const [
+      totalStudents,
+      totalLessons,
+      pendingSubmissions,
+      gradedSubmissions,
+      last7DaysRows,
+      recentSubmissions
+    ] = await Promise.all([
       prisma.user.count({ where: { role: "CUSTOMER" } }),
       prisma.lesson.count(),
       prisma.submission.count({ where: { status: "PENDING" } }),
-      prisma.submission.count({ where: { status: "GRADED" } })
+      prisma.submission.count({ where: { status: "GRADED" } }),
+      prisma.submission.findMany({
+        where: { createdAt: { gte: startWindow } },
+        select: { createdAt: true }
+      }),
+      prisma.submission.findMany({
+        take: 5,
+        orderBy: { createdAt: "desc" },
+        include: {
+          user: { select: { fullName: true, email: true } },
+          assignment: { select: { title: true } }
+        }
+      })
     ]);
 
-    // Generate submission trend for the last 7 days
-    const today = new Date();
+    const countsByDay = new Map<string, number>();
+    for (const row of last7DaysRows) {
+      const d = new Date(row.createdAt);
+      const key = `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
+      countsByDay.set(key, (countsByDay.get(key) ?? 0) + 1);
+    }
+
     const submissionTrend = [];
     for (let i = 6; i >= 0; i--) {
       const date = new Date(today);
       date.setDate(date.getDate() - i);
-      const startOfDay = new Date(date.setHours(0, 0, 0, 0));
-      const endOfDay = new Date(date.setHours(23, 59, 59, 999));
-      
-      const count = await prisma.submission.count({
-        where: {
-          createdAt: {
-            gte: startOfDay,
-            lte: endOfDay
-          }
-        }
-      });
-      
+      date.setHours(0, 0, 0, 0);
+      const key = `${date.getFullYear()}-${date.getMonth()}-${date.getDate()}`;
       submissionTrend.push({
-        date: startOfDay.toISOString(),
-        submissions: count
+        date: date.toISOString(),
+        submissions: countsByDay.get(key) ?? 0
       });
     }
 
@@ -117,14 +135,7 @@ export const adminService = {
         { label: "Bài đã chấm", value: gradedSubmissions }
       ],
       submissionTrend,
-      recentSubmissions: await prisma.submission.findMany({
-        take: 5,
-        orderBy: { createdAt: "desc" },
-        include: {
-          user: { select: { fullName: true, email: true } },
-          assignment: { select: { title: true } }
-        }
-      })
+      recentSubmissions
     };
   }
 };

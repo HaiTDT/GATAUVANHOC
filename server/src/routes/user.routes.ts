@@ -40,7 +40,18 @@ userRouter.get("/courses", async (req: Request & { user?: any }, res: Response) 
         status: 'PAID'
       },
       include: {
-        course: true
+        course: {
+          select: {
+            id: true,
+            title: true,
+            slug: true,
+            description: true,
+            price: true,
+            imageUrl: true,
+            isActive: true,
+            createdAt: true
+          }
+        }
       },
       orderBy: { createdAt: "desc" }
     });

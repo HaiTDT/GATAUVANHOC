@@ -3,7 +3,7 @@ services:
     name: mis-gatauvanhoc-server
     env: node
     rootDir: server
-    buildCommand: npm install && npm run prisma:generate && npm run build
+    buildCommand: npm install && npm run prisma:generate && npx prisma db push --skip-generate && npm run build
     startCommand: npm start
     envVars:
       - key: NODE_ENV
@@ -15,4 +15,8 @@ services:
       - key: CLIENT_URL
         sync: false
       - key: GOOGLE_API_KEY
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: OPENAI_API_KEY
         sync: false

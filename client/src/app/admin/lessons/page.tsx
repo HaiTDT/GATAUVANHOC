@@ -13,17 +13,25 @@ export default function AdminLessonsPage() {
 
   // Bộ lọc
   const [search, setSearch] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
   const [selectedCategoryId, setSelectedCategoryId] = useState("");
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
   const [total, setTotal] = useState(0);
   const LIMIT = 10;
 
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setDebouncedSearch(search);
+    }, 300);
+    return () => window.clearTimeout(timer);
+  }, [search]);
+
   const load = async () => {
     try {
       setLoading(true);
       const result = await api.getLessons({
-        search: search || undefined,
+        search: debouncedSearch || undefined,
         categoryId: selectedCategoryId || undefined,
         limit: LIMIT,
         page
@@ -45,7 +53,7 @@ export default function AdminLessonsPage() {
   useEffect(() => {
     load();
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [search, selectedCategoryId, page]);
+  }, [debouncedSearch, selectedCategoryId, page]);
 
   const remove = async (id: string) => {
     if (!window.confirm("Bạn có chắc muốn xóa bài học này?")) return;

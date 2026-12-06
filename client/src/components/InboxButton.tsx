@@ -12,10 +12,10 @@ export function InboxButton() {
     <>
       <button
         onClick={() => setIsOpen(true)}
-        className="w-full sm:w-auto text-center bg-white text-brand-dark px-8 py-3 md:py-4 rounded-full font-bold text-xs md:text-sm shadow-xl hover:scale-105 hover:bg-stone-50 transition-all inline-flex items-center justify-center gap-2 border-2 border-brand-dark/20"
+        className="w-full sm:w-auto text-center bg-white/95 text-on-surface px-6 py-3.5 rounded-xl font-bold text-sm shadow-sm hover:bg-surface-container-low hover:border-primary/40 transition-all inline-flex items-center justify-center gap-2 border border-outline-variant"
       >
-        <span className="material-symbols-outlined text-[18px] md:text-[20px] animate-pulse">chat</span>
-        INBOX CHO GA TÀU VĂN HỌC
+        <span className="material-symbols-outlined text-[18px] text-secondary">chat</span>
+        Tư vấn học tập
       </button>
 
       {isOpen && (

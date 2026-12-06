@@ -1,10 +1,9 @@
 import { Router } from "express";
-import { PrismaClient } from "@prisma/client";
+import { prisma } from "../lib/prisma";
 import { authenticateJwt } from "../middlewares/auth.middleware";
 import { requireAdmin } from "../middlewares/admin.middleware";
 
 export const adminAssignmentRouter = Router();
-const prisma = new PrismaClient();
 
 adminAssignmentRouter.use(authenticateJwt, requireAdmin);
 

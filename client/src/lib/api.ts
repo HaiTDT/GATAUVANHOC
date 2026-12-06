@@ -153,6 +153,321 @@ export type Banner = {
   updatedAt: string;
 };
 
+export type ExamMode = "PRACTICE" | "STRICT";
+export type ExamQuestionKind = "MC" | "ESSAY";
+export type ExamAttemptStatus = "READY" | "ACTIVE" | "FORCED" | "SUBMITTED";
+
+export type ExamStep = {
+  label: string;
+  hint: string;
+};
+
+export type ExamQuestion = {
+  id?: string;
+  kind: ExamQuestionKind;
+  prompt: string;
+  options?: string[];
+  correctIndex?: number | null;
+  explanation?: string;
+  steps?: ExamStep[];
+  points?: number | null;
+  sortOrder?: number;
+};
+
+export type ExamSummary = {
+  id: string;
+  title: string;
+  categoryLabel: string;
+  sourceAttribution?: string | null;
+  minutes: number;
+  examMode: ExamMode;
+  allowGuest: boolean;
+  mcMaxScore: number;
+  essayMaxScore: number;
+  maxScore: number;
+  violationLimit: number;
+  mcCount: number;
+  essayCount: number;
+  myLatestSubmission?: {
+    id: string;
+    mcScore: number;
+    mcMaxScore: number;
+    essayScore: number | null;
+    essayMaxScore: number;
+    totalScore: number | null;
+    maxScore: number;
+    status: SubmissionStatus;
+    submittedAt: string;
+  } | null;
+  createdAt: string;
+};
+
+export type StudentExamDetail = {
+  id: string;
+  title: string;
+  categoryLabel: string;
+  sourceAttribution?: string | null;
+  readingNotes?: string | null;
+  readingContent: string;
+  minutes: number;
+  published: boolean;
+  examMode: ExamMode;
+  allowGuest: boolean;
+  showAnswersAfterSubmit: boolean;
+  mcMaxScore: number;
+  essayMaxScore: number;
+  maxScore: number;
+  violationLimit: number;
+  blockPaste: boolean;
+  blockCopy: boolean;
+  requireFullscreen: boolean;
+  autoSubmit: boolean;
+  countedEvents: string[];
+  questions: Array<ExamQuestion & { id: string }>;
+  mySubmissions: Array<{
+    id: string;
+    studentName: string;
+    className: string;
+    mcScore: number;
+    mcMaxScore: number;
+    essayScore: number | null;
+    essayMaxScore: number;
+    totalScore: number | null;
+    maxScore: number;
+    feedback?: string | null;
+    status: SubmissionStatus;
+    isLate: boolean;
+    submittedAt: string;
+  }>;
+};
+
+export type ExamAttemptState = {
+  attemptToken: string;
+  status: ExamAttemptStatus;
+  startedAt: string | null;
+  studentName: string;
+  className: string;
+  violations: number;
+  violationLimit: number;
+  countedEvents: string[];
+  remainingSeconds: number;
+  serverNow: string;
+};
+
+export type ExamStartResponse = {
+  ok: boolean;
+  autoSubmit: boolean;
+  status: ExamAttemptStatus;
+  startedAt: string | null;
+  violations?: number;
+  violationLimit: number;
+  serverNow: string;
+};
+
+export type ExamEventResponse = {
+  ok: boolean;
+  violations: number;
+  limit: number;
+  autoSubmit: boolean;
+  counted: boolean;
+  status?: ExamAttemptStatus;
+};
+
+export type ExamSubmitResult = {
+  submissionId: string;
+  studentName: string;
+  className: string;
+  mcScore: number;
+  mcMaxScore: number;
+  essayScore: number | null;
+  essayMaxScore: number;
+  totalScore: number | null;
+  maxScore: number;
+  status: SubmissionStatus;
+  isLate: boolean;
+  submittedAt: string;
+  mcReview: Array<{
+    questionId: string;
+    prompt: string;
+    options: string[];
+    selectedIndex: number | null;
+    correctIndex: number | null;
+    isCorrect: boolean;
+    explanation: string;
+  }> | null;
+};
+
+export type MyExamSubmission = {
+  id: string;
+  examId: string;
+  studentName: string;
+  className: string;
+  mcScore: number;
+  mcMaxScore: number;
+  essayScore: number | null;
+  essayMaxScore: number;
+  totalScore: number | null;
+  maxScore: number;
+  feedback?: string | null;
+  status: SubmissionStatus;
+  isLate: boolean;
+  submittedAt: string;
+  gradedAt?: string | null;
+  exam: {
+    id: string;
+    title: string;
+    categoryLabel: string;
+    examMode: ExamMode;
+    minutes: number;
+  };
+};
+
+export type AdminExamSummary = {
+  id: string;
+  title: string;
+  categoryLabel: string;
+  sourceAttribution?: string | null;
+  minutes: number;
+  published: boolean;
+  examMode: ExamMode;
+  allowGuest: boolean;
+  showAnswersAfterSubmit: boolean;
+  mcMaxScore: number;
+  essayMaxScore: number;
+  maxScore: number;
+  violationLimit: number;
+  mcCount: number;
+  essayCount: number;
+  submissionsCount: number;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type AdminExamDetail = {
+  id: string;
+  title: string;
+  categoryLabel: string;
+  sourceAttribution?: string | null;
+  readingNotes?: string | null;
+  readingContent: string;
+  minutes: number;
+  published: boolean;
+  examMode: ExamMode;
+  allowGuest: boolean;
+  showAnswersAfterSubmit: boolean;
+  mcMaxScore: number;
+  essayMaxScore: number;
+  violationLimit: number;
+  blockPaste: boolean;
+  blockCopy: boolean;
+  requireFullscreen: boolean;
+  autoSubmit: boolean;
+  submissionsCount: number;
+  questions: Array<ExamQuestion & { id: string }>;
+};
+
+export type AiImportStatus = {
+  gemini: boolean;
+  openai: boolean;
+  geminiModel: string;
+  openaiModel: string;
+};
+
+export type ImportedExamDraft = {
+  title: string;
+  categoryLabel: string;
+  sourceAttribution: string;
+  readingContent: string;
+  questions: ExamQuestion[];
+  mcMaxScore: number;
+  essayMaxScore: number;
+  providerUsed: "none" | "gemini" | "openai";
+  importNote: string;
+};
+
+export type AdminExamSubmissionItem = {
+  id: string;
+  examId: string;
+  studentName: string;
+  className: string;
+  userEmail: string | null;
+  mcScore: number;
+  mcMaxScore: number;
+  essayScore: number | null;
+  essayMaxScore: number;
+  totalScore: number | null;
+  maxScore: number;
+  feedback?: string | null;
+  status: SubmissionStatus;
+  isLate: boolean;
+  violations: number;
+  wasForced: boolean;
+  durationSeconds: number | null;
+  submittedAt: string;
+  gradedAt?: string | null;
+};
+
+export type AdminExamSubmissionDetail = {
+  id: string;
+  examId: string;
+  studentName: string;
+  className: string;
+  userEmail: string | null;
+  mcScore: number;
+  mcMaxScore: number;
+  essayScore: number | null;
+  essayMaxScore: number;
+  totalScore: number | null;
+  maxScore: number;
+  feedback: string;
+  status: SubmissionStatus;
+  isLate: boolean;
+  submittedAt: string;
+  submittedAtVn: string;
+  gradedAt?: string | null;
+  attempt: {
+    startedAt: string | null;
+    startedAtVn: string;
+    forcedAt: string | null;
+    forcedAtVn: string;
+    status: ExamAttemptStatus;
+    durationSeconds: number | null;
+  } | null;
+  violations: number;
+  events: Array<{
+    id: string;
+    type: string;
+    label: string;
+    counted: boolean;
+    occurredAt: string;
+    occurredAtVn: string;
+    details: string;
+  }>;
+  exam: {
+    id: string;
+    title: string;
+    categoryLabel: string;
+    sourceAttribution?: string | null;
+    minutes: number;
+    examMode: ExamMode;
+    violationLimit: number;
+  };
+  questions: Array<{
+    id: string;
+    kind: ExamQuestionKind;
+    prompt: string;
+    options: string[];
+    correctIndex: number | null;
+    explanation: string;
+    steps: ExamStep[];
+    sortOrder: number;
+    selectedIndex: number | null;
+    isCorrect: boolean | null;
+    pointsEarned: number | null;
+    stepResponses: string[];
+  }>;
+};
+
 export interface StudentRFM {
   id: string;
   fullName: string;
@@ -202,6 +517,14 @@ export class ApiError extends Error {
   }
 }
 
+const clientGetCache = new Map<string, { data: unknown; expiresAt: number }>();
+const inflightGetRequests = new Map<string, Promise<unknown>>();
+const CLIENT_GET_CACHE_TTL_MS = 15_000;
+
+export const invalidateApiCache = () => {
+  clientGetCache.clear();
+};
+
 export const tokenStore = {
   get() {
     if (typeof window === "undefined") {
@@ -213,67 +536,111 @@ export const tokenStore = {
 
   set(token: string) {
     window.localStorage.setItem("auth_token", token);
+    clientGetCache.clear();
   },
 
   clear() {
     window.localStorage.removeItem("auth_token");
+    clientGetCache.clear();
   }
 };
 
 type RequestOptions = Omit<RequestInit, "body"> & {
   body?: unknown;
+  noCache?: boolean;
 };
 
 async function apiRequest<T>(path: string, options: RequestOptions = {}) {
-  const headers = new Headers(options.headers);
+  const method = (options.method ?? "GET").toUpperCase();
   const token = tokenStore.get();
+  const isCacheableGet = method === "GET" && !options.noCache && typeof window !== "undefined";
+  const cacheKey = isCacheableGet ? `${token ? token.slice(-16) : "pub"}:${path}` : "";
 
-  if (token) {
-    headers.set("Authorization", `Bearer ${token}`);
-  }
-
-  let body: BodyInit | undefined;
-
-  if (options.body !== undefined) {
-    headers.set("Content-Type", "application/json");
-    body = JSON.stringify(options.body);
-  }
-
-  let response: Response;
-
-  try {
-    response = await fetch(`${API_BASE_URL}${path}`, {
-      ...options,
-      headers,
-      body
-    });
-  } catch {
-    throw new ApiError(
-      `Cannot connect to API server at ${API_BASE_URL}. Please start the backend.`,
-      0
-    );
-  }
-
-  if (response.status === 204) {
-    return undefined as T;
-  }
-
-  const data = await response.json().catch(async () => {
-    const text = await response.text().catch(() => null);
-    return text ? { message: text } : null;
-  });
-
-  if (!response.ok) {
-    if (response.status === 401) {
-      tokenStore.clear();
-      if (typeof window !== 'undefined') {
-         window.dispatchEvent(new Event('auth-unauthorized'));
-      }
+  if (isCacheableGet) {
+    const cached = clientGetCache.get(cacheKey);
+    if (cached && Date.now() < cached.expiresAt) {
+      return cached.data as T;
     }
-    throw new ApiError(data?.message || `Request failed with status ${response.status}`, response.status);
+    const existing = inflightGetRequests.get(cacheKey);
+    if (existing) {
+      return existing as Promise<T>;
+    }
+  } else if (method !== "GET") {
+    // Any mutation clears read caches so subsequent navigation reflects fresh data immediately
+    clientGetCache.clear();
   }
 
-  return data as T;
+  const execute = async (): Promise<T> => {
+    const headers = new Headers(options.headers);
+
+    if (token) {
+      headers.set("Authorization", `Bearer ${token}`);
+    }
+
+    let body: BodyInit | undefined;
+
+    if (options.body !== undefined) {
+      headers.set("Content-Type", "application/json");
+      body = JSON.stringify(options.body);
+    }
+
+    let response: Response;
+
+    try {
+      response = await fetch(`${API_BASE_URL}${path}`, {
+        ...options,
+        headers,
+        body
+      });
+    } catch {
+      throw new ApiError(
+        `Cannot connect to API server at ${API_BASE_URL}. Please start the backend.`,
+        0
+      );
+    }
+
+    if (response.status === 204) {
+      return undefined as T;
+    }
+
+    const data = await response.json().catch(async () => {
+      const text = await response.text().catch(() => null);
+      return text ? { message: text } : null;
+    });
+
+    if (!response.ok) {
+      if (response.status === 401) {
+        tokenStore.clear();
+        if (typeof window !== "undefined") {
+          window.dispatchEvent(new Event("auth-unauthorized"));
+        }
+      }
+      throw new ApiError(data?.message || `Request failed with status ${response.status}`, response.status);
+    }
+
+    if (isCacheableGet) {
+      if (clientGetCache.size > 120) {
+        const oldest = clientGetCache.keys().next().value;
+        if (oldest !== undefined) clientGetCache.delete(oldest);
+      }
+      clientGetCache.set(cacheKey, {
+        data,
+        expiresAt: Date.now() + CLIENT_GET_CACHE_TTL_MS
+      });
+    }
+
+    return data as T;
+  };
+
+  if (isCacheableGet) {
+    const promise = execute().finally(() => {
+      inflightGetRequests.delete(cacheKey);
+    });
+    inflightGetRequests.set(cacheKey, promise);
+    return promise;
+  }
+
+  return execute();
 }
 
 const toQueryString = (params: Record<string, string | number | boolean | undefined>) => {
@@ -595,6 +962,198 @@ export const api = {
       method: "PUT",
       body
     });
+  },
+
+  // -------- EXAMS (KHO ĐỀ LUYỆN THI) --------
+  getExams() {
+    return apiRequest<ExamSummary[]>("/api/exams");
+  },
+
+  getMyExamSubmissions() {
+    return apiRequest<MyExamSubmission[]>("/api/exams/my-submissions");
+  },
+
+  getExam(id: string) {
+    return apiRequest<StudentExamDetail>(`/api/exams/${id}`);
+  },
+
+  initExamAttempt(id: string, attemptToken?: string | null) {
+    return apiRequest<ExamAttemptState>(`/api/exams/${id}/attempts`, {
+      method: "POST",
+      headers: attemptToken ? { "X-Exam-Attempt-Token": attemptToken } : undefined,
+      body: { attemptToken: attemptToken || undefined }
+    });
+  },
+
+  startExamAttempt(id: string, attemptToken: string, studentName: string, className: string) {
+    return apiRequest<ExamStartResponse>(`/api/exams/${id}/attempts/start`, {
+      method: "POST",
+      headers: { "X-Exam-Attempt-Token": attemptToken },
+      body: { attemptToken, studentName, className }
+    });
+  },
+
+  recordExamEvent(id: string, attemptToken: string, type: string, details?: string) {
+    return apiRequest<ExamEventResponse>(`/api/exams/${id}/attempts/events`, {
+      method: "POST",
+      keepalive: true,
+      headers: { "X-Exam-Attempt-Token": attemptToken },
+      body: { attemptToken, type, details }
+    });
+  },
+
+  submitExam(
+    id: string,
+    body: {
+      studentName: string;
+      className: string;
+      attemptToken?: string | null;
+      mcAnswers: Record<string, number>;
+      essayAnswers: Record<string, string[]>;
+    }
+  ) {
+    return apiRequest<ExamSubmitResult>(`/api/exams/${id}/submit`, {
+      method: "POST",
+      headers: body.attemptToken ? { "X-Exam-Attempt-Token": body.attemptToken } : undefined,
+      body: { ...body, attemptToken: body.attemptToken || undefined }
+    });
+  },
+
+  // Admin Exams
+  getAdminExams() {
+    return apiRequest<AdminExamSummary[]>("/api/admin/exams");
+  },
+
+  getAdminExam(id: string) {
+    return apiRequest<AdminExamDetail>(`/api/admin/exams/${id}`);
+  },
+
+  createAdminExam(body: any) {
+    return apiRequest<AdminExamDetail>("/api/admin/exams", {
+      method: "POST",
+      body
+    });
+  },
+
+  updateAdminExam(id: string, body: any) {
+    return apiRequest<AdminExamDetail>(`/api/admin/exams/${id}`, {
+      method: "PUT",
+      body
+    });
+  },
+
+  togglePublishAdminExam(id: string) {
+    return apiRequest<{ id: string; published: boolean }>(`/api/admin/exams/${id}/publish`, {
+      method: "PATCH"
+    });
+  },
+
+  duplicateAdminExam(id: string) {
+    return apiRequest<AdminExamDetail>(`/api/admin/exams/${id}/duplicate`, {
+      method: "POST"
+    });
+  },
+
+  deleteAdminExam(id: string, force = false) {
+    return apiRequest<void>(`/api/admin/exams/${id}${force ? "?force=true" : ""}`, {
+      method: "DELETE"
+    });
+  },
+
+  getAdminExamImportStatus() {
+    return apiRequest<AiImportStatus>("/api/admin/exams/import/status");
+  },
+
+  async importAdminExamFile(formData: FormData): Promise<ImportedExamDraft> {
+    const headers = new Headers();
+    const token = tokenStore.get();
+    if (token) {
+      headers.set("Authorization", `Bearer ${token}`);
+    }
+
+    let response: Response;
+    try {
+      response = await fetch(`${API_BASE_URL}/api/admin/exams/import`, {
+        method: "POST",
+        headers,
+        body: formData
+      });
+    } catch {
+      throw new ApiError(`Không kết nối được tới máy chủ API tại ${API_BASE_URL}.`, 0);
+    }
+
+    const data = await response.json().catch(() => null);
+    if (!response.ok) {
+      if (response.status === 401) {
+        tokenStore.clear();
+        if (typeof window !== "undefined") {
+          window.dispatchEvent(new Event("auth-unauthorized"));
+        }
+      }
+      throw new ApiError(data?.message || `Yêu cầu thất bại (${response.status})`, response.status);
+    }
+
+    return data as ImportedExamDraft;
+  },
+
+  getAdminExamSubmissions(examId: string) {
+    return apiRequest<{
+      exam: {
+        id: string;
+        title: string;
+        categoryLabel: string;
+        minutes: number;
+        examMode: ExamMode;
+        mcMaxScore: number;
+        essayMaxScore: number;
+        maxScore: number;
+        violationLimit: number;
+      };
+      submissions: AdminExamSubmissionItem[];
+    }>(`/api/admin/exams/${examId}/submissions`);
+  },
+
+  getAdminExamSubmissionDetail(submissionId: string) {
+    return apiRequest<AdminExamSubmissionDetail>(`/api/admin/exams/submissions/${submissionId}`);
+  },
+
+  gradeAdminExamSubmission(submissionId: string, essayScore: number, feedback: string) {
+    return apiRequest(`/api/admin/exams/submissions/${submissionId}/grade`, {
+      method: "PUT",
+      body: { essayScore, feedback }
+    });
+  },
+
+  async downloadAdminExamCsv(examId: string, fallbackTitle?: string): Promise<void> {
+    const headers = new Headers();
+    const token = tokenStore.get();
+    if (token) {
+      headers.set("Authorization", `Bearer ${token}`);
+    }
+
+    const response = await fetch(`${API_BASE_URL}/api/admin/exams/${examId}/export`, {
+      method: "GET",
+      headers
+    });
+
+    if (!response.ok) {
+      const err = await response.json().catch(() => null);
+      throw new ApiError(err?.message || "Không thể xuất file CSV.", response.status);
+    }
+
+    const blob = await response.blob();
+    const disposition = response.headers.get("Content-Disposition") || "";
+    const match = disposition.match(/filename="([^"]+)"/);
+    const filename = match?.[1] || `bang-diem-${fallbackTitle || examId}.csv`;
+
+    const url = window.URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = filename;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    window.URL.revokeObjectURL(url);
   }
 };
 

@@ -18,6 +18,7 @@ export const categoryController = {
   async getAll(_req: Request, res: Response) {
     try {
       const categories = await categoryService.getAll();
+      res.setHeader("Cache-Control", "public, max-age=60, stale-while-revalidate=300");
       return res.json(categories);
     } catch (error) {
       return handleError(error, res);

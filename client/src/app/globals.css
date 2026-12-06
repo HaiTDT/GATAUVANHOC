@@ -8,26 +8,47 @@
 
 body {
   margin: 0;
-  @apply bg-background text-on-surface font-body selection:bg-brand selection:text-brand-dark;
+  @apply bg-background text-on-surface font-body antialiased selection:bg-primary-fixed selection:text-on-primary-fixed;
   word-break: keep-all;
   overflow-wrap: break-word;
+  text-rendering: optimizeLegibility;
 }
 
 .material-symbols-outlined {
-  font-variation-settings: 'FILL' 0, 'wght' 300, 'GRAD' 0, 'opsz' 24;
+  font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+  vertical-align: middle;
 }
 
 .glass-nav {
-  background: rgba(249, 249, 249, 0.8);
-  backdrop-filter: blur(12px);
+  background: rgba(251, 248, 243, 0.88);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
 }
 
 .cta-gradient {
-  background: linear-gradient(135deg, #8B5E3C 0%, #D4A373 100%);
+  background: linear-gradient(135deg, #7C4D2B 0%, #9E683E 100%);
+}
+
+.academy-gradient {
+  background: linear-gradient(125deg, #4B2E1B 0%, #7C4D2B 55%, #2D5F52 100%);
 }
 
 .organic-shadow {
-  box-shadow: 0 32px 64px -12px rgba(139, 94, 60, 0.1);
+  box-shadow: 0 1px 2px rgba(38, 28, 21, 0.04), 0 14px 34px -14px rgba(124, 77, 43, 0.13);
+}
+
+.paper-pattern {
+  background-color: #FBF8F3;
+  background-image: radial-gradient(rgba(124, 77, 43, 0.065) 1px, transparent 1px);
+  background-size: 22px 22px;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
 }
 
 /* Blog, Lesson, Course, and Assignment rich text content styles and responsive fixes */
@@ -37,6 +58,29 @@ body {
 .assignment-content {
   word-break: keep-all;
   overflow-wrap: break-word;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 600px;
+  color: #2E241D;
+  font-size: 1.0625rem;
+  line-height: 1.9;
+}
+
+.article-prose.article-scale-sm {
+  font-size: 0.96875rem;
+}
+.article-prose.article-scale-md {
+  font-size: 1.09375rem;
+}
+.article-prose.article-scale-lg {
+  font-size: 1.21875rem;
+}
+.article-prose.article-font-serif {
+  font-family: var(--font-serif), Georgia, Cambria, serif;
+  line-height: 1.92;
+}
+.article-prose.article-font-sans {
+  font-family: var(--font-sans), system-ui, sans-serif;
+  line-height: 1.82;
 }
 
 .blog-content *,
@@ -51,43 +95,155 @@ body {
 .lesson-content p,
 .course-content p,
 .assignment-content p {
-  margin-bottom: 1.5rem;
-  line-height: 1.8;
-  color: #334155;
+  margin-bottom: 1.35em;
+  line-height: inherit;
+  color: #33271F;
+}
+
+.blog-content p:last-child,
+.lesson-content p:last-child,
+.course-content p:last-child,
+.assignment-content p:last-child {
+  margin-bottom: 0;
+}
+
+.blog-content strong,
+.blog-content b,
+.lesson-content strong,
+.lesson-content b,
+.course-content strong,
+.course-content b,
+.assignment-content strong,
+.assignment-content b {
+  color: #1F1610;
+  font-weight: 700;
+}
+
+.blog-content em,
+.blog-content i,
+.lesson-content em,
+.lesson-content i {
+  color: #4A382B;
+}
+
+.blog-content a,
+.lesson-content a,
+.course-content a,
+.assignment-content a {
+  color: #7C4D2B;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-color: rgba(124, 77, 43, 0.35);
+  transition: color 0.15s ease, text-decoration-color 0.15s ease;
+}
+
+.blog-content a:hover,
+.lesson-content a:hover,
+.course-content a:hover,
+.assignment-content a:hover {
+  color: #5F391E;
+  text-decoration-color: #5F391E;
+}
+
+.blog-content h1,
+.lesson-content h1 {
+  font-family: var(--font-serif), Georgia, serif;
+  font-size: 1.85em;
+  margin-top: 2.25rem;
+  margin-bottom: 1rem;
+  font-weight: 700;
+  color: #261C15;
+  line-height: 1.3;
+  scroll-margin-top: 6.5rem;
 }
 
 .blog-content h2,
 .lesson-content h2,
 .course-content h2,
 .assignment-content h2 {
-  font-size: 1.875rem;
+  font-family: var(--font-serif), Georgia, serif;
+  font-size: 1.5em;
   margin-top: 2.5rem;
-  margin-bottom: 1.25rem;
-  font-weight: 800;
-  color: #8B5E3C;
+  margin-bottom: 1rem;
+  padding-bottom: 0.55rem;
+  border-bottom: 1px solid #EAE0D2;
+  font-weight: 700;
+  color: #5F391E;
+  line-height: 1.35;
+  scroll-margin-top: 6.5rem;
+}
+
+.blog-content h2:first-child,
+.lesson-content h2:first-child {
+  margin-top: 0.25rem;
 }
 
 .blog-content h3,
 .lesson-content h3,
 .course-content h3,
 .assignment-content h3 {
-  font-size: 1.5rem;
-  margin-top: 2rem;
-  margin-bottom: 1rem;
+  font-family: var(--font-serif), Georgia, serif;
+  font-size: 1.24em;
+  margin-top: 1.9rem;
+  margin-bottom: 0.75rem;
   font-weight: 700;
-  color: #8B5E3C;
+  color: #2D5F52;
+  line-height: 1.42;
+  scroll-margin-top: 6.5rem;
+}
+
+.blog-content h4,
+.lesson-content h4 {
+  font-family: var(--font-sans), system-ui, sans-serif;
+  font-size: 1.05em;
+  margin-top: 1.5rem;
+  margin-bottom: 0.55rem;
+  font-weight: 700;
+  color: #5F391E;
+}
+
+.blog-content blockquote,
+.lesson-content blockquote,
+.course-content blockquote,
+.assignment-content blockquote {
+  position: relative;
+  border-left: 3.5px solid #2D5F52;
+  background: linear-gradient(135deg, #F8F3EB 0%, #FDFBF7 100%);
+  padding: 1.15rem 1.45rem;
+  border-radius: 0 0.9rem 0.9rem 0;
+  margin: 1.75rem 0;
+  font-family: var(--font-serif), Georgia, serif;
+  font-style: italic;
+  color: #3E3026;
+  box-shadow: inset 0 0 0 1px rgba(229, 218, 203, 0.65);
+}
+
+.blog-content blockquote p:last-child,
+.lesson-content blockquote p:last-child {
+  margin-bottom: 0;
+}
+
+.blog-content hr,
+.lesson-content hr {
+  border: 0;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, #D7C7B2, transparent);
+  margin: 2.25rem auto;
+  width: 65%;
 }
 
 .blog-content img,
 .lesson-content img,
 .course-content img,
 .assignment-content img {
-  margin: 2.5rem 0;
+  margin: 2rem auto;
   max-width: 100% !important;
   height: auto !important;
   display: block;
   border-radius: 1rem;
-  box-shadow: 0 20px 25px -5px rgb(0 0 0 / 0.1), 0 8px 10px -6px rgb(0 0 0 / 0.1);
+  border: 1px solid #EAE0D2;
+  box-shadow: 0 16px 32px -14px rgba(38, 28, 21, 0.16);
 }
 
 .blog-content iframe,
@@ -97,8 +253,8 @@ body {
   max-width: 100% !important;
   height: auto !important;
   aspect-ratio: 16 / 9;
-  border-radius: 0.5rem;
-  margin: 2.5rem 0;
+  border-radius: 0.9rem;
+  margin: 2rem 0;
   display: block;
 }
 
@@ -111,7 +267,9 @@ body {
   overflow-x: auto;
   -webkit-overflow-scrolling: touch;
   border-collapse: collapse;
-  margin: 1.5rem 0;
+  margin: 1.75rem 0;
+  font-family: var(--font-sans), system-ui, sans-serif;
+  font-size: 0.92rem;
 }
 
 .blog-content th,
@@ -122,7 +280,7 @@ body {
 .course-content td,
 .assignment-content th,
 .assignment-content td {
-  border: 1px solid #e2e8f0;
+  border: 1px solid #E5DACB;
   padding: 0.75rem 1rem;
   text-align: left;
   min-width: 120px;
@@ -132,8 +290,9 @@ body {
 .lesson-content th,
 .course-content th,
 .assignment-content th {
-  background-color: #f8fafc;
-  font-weight: 600;
+  background-color: #F7F2EA;
+  font-weight: 700;
+  color: #5F391E;
 }
 
 .blog-content ul,
@@ -144,15 +303,65 @@ body {
 .course-content ol,
 .assignment-content ul,
 .assignment-content ol {
-  margin-bottom: 1.5rem;
-  padding-left: 1.5rem;
+  margin-bottom: 1.4rem;
+  padding-left: 1.6rem;
+}
+
+.blog-content ul,
+.lesson-content ul,
+.course-content ul,
+.assignment-content ul {
+  list-style-type: disc;
+}
+
+.blog-content ol,
+.lesson-content ol,
+.course-content ol,
+.assignment-content ol {
+  list-style-type: decimal;
 }
 
 .blog-content li,
 .lesson-content li,
 .course-content li,
 .assignment-content li {
-  margin-bottom: 0.5rem;
+  margin-bottom: 0.55rem;
+  line-height: inherit;
+}
+
+.blog-content li::marker,
+.lesson-content li::marker {
+  color: #7C4D2B;
+  font-weight: 700;
+}
+
+.blog-content .ql-align-center,
+.lesson-content .ql-align-center {
+  text-align: center;
+}
+.blog-content .ql-align-right,
+.lesson-content .ql-align-right {
+  text-align: right;
+}
+.blog-content .ql-align-justify,
+.lesson-content .ql-align-justify {
+  text-align: justify;
+}
+.blog-content .ql-indent-1,
+.lesson-content .ql-indent-1 {
+  padding-left: 2em;
+}
+.blog-content .ql-indent-2,
+.lesson-content .ql-indent-2 {
+  padding-left: 4em;
+}
+.blog-content .ql-indent-3,
+.lesson-content .ql-indent-3 {
+  padding-left: 6em;
+}
+.blog-content .ql-indent-4,
+.lesson-content .ql-indent-4 {
+  padding-left: 8em;
 }
 
 .blog-content pre,
@@ -163,19 +372,100 @@ body {
   overflow-x: auto;
   white-space: pre-wrap;
   word-break: normal;
-  background: #f1f5f9;
-  padding: 1rem;
-  border-radius: 0.5rem;
+  background: #F4EDE3;
+  padding: 1rem 1.25rem;
+  border-radius: 0.85rem;
+  border: 1px solid #E5DACB;
   margin: 1.5rem 0;
+  font-size: 0.9rem;
 }
 
 .blog-content code,
 .lesson-content code,
 .course-content code,
 .assignment-content code {
-  background: #f1f5f9;
-  padding: 0.2rem 0.4rem;
-  border-radius: 0.25rem;
-  font-size: 0.875em;
+  background: #F4EDE3;
+  padding: 0.15rem 0.45rem;
+  border-radius: 0.35rem;
+  font-size: 0.86em;
+  color: #5F391E;
   word-break: normal;
+}
+
+@media print {
+  header,
+  footer,
+  nav[aria-label="Điều hướng chính"] {
+    display: none !important;
+  }
+  main {
+    padding-top: 0 !important;
+  }
+  body {
+    background: #ffffff !important;
+  }
+}
+
+/* Sanitized rich text inside Exam reading passages and prompts */
+.exam-rich p,
+.exam-rich div {
+  margin: 0 0 0.7rem;
+}
+.exam-rich p:last-child,
+.exam-rich div:last-child {
+  margin-bottom: 0;
+}
+/* Quill-native blank line separator (<p><br></p>) used for stanza breaks */
+.exam-rich p:has(> br:only-child) {
+  margin: 0;
+  height: 0.9rem;
+}
+.exam-rich:has(> p > br:only-child) > p:not(:has(> br:only-child)),
+.exam-rich.exam-poem > p:not(:has(> br:only-child)),
+.exam-rich.exam-poem > div {
+  margin: 0 0 0.22rem;
+  line-height: 1.85;
+}
+/* Seeded / inline poems using <p>line1<br>line2</p><p>stanza2...</p> */
+.exam-rich.exam-poem > p:has(br:not(:only-child)) {
+  margin-bottom: 1rem;
+}
+.exam-rich ul,
+.exam-rich ol {
+  margin: 0.4rem 0 0.65rem;
+  padding-left: 1.4rem;
+}
+.exam-rich ul {
+  list-style-type: disc;
+}
+.exam-rich ol {
+  list-style-type: decimal;
+}
+.exam-rich blockquote {
+  border-left: 3px solid #2D5F52;
+  padding-left: 0.9rem;
+  margin: 0.65rem 0;
+  color: #57493E;
+  font-style: italic;
+}
+.exam-rich .ql-align-center {
+  text-align: center;
+}
+.exam-rich .ql-align-right {
+  text-align: right;
+}
+.exam-rich .ql-align-justify {
+  text-align: justify;
+}
+.exam-rich .ql-indent-1 {
+  padding-left: 2em;
+}
+.exam-rich .ql-indent-2 {
+  padding-left: 4em;
+}
+.exam-rich .ql-indent-3 {
+  padding-left: 6em;
+}
+.exam-rich .ql-indent-4 {
+  padding-left: 8em;
 }

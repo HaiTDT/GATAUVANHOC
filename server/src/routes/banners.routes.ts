@@ -1,18 +1,21 @@
 import { Router } from "express";
-import { PrismaClient } from "@prisma/client";
+import { prisma } from "../lib/prisma";
+import { responseCache } from "../lib/cache";
 import { authenticateJwt } from "../middlewares/auth.middleware";
 import { requireAdmin } from "../middlewares/admin.middleware";
 
 export const bannerRouter = Router();
-const prisma = new PrismaClient();
 
 // Get all active banners for public
-bannerRouter.get("/", async (req, res) => {
+bannerRouter.get("/", async (_req, res) => {
   try {
-    const banners = await prisma.banner.findMany({
-      where: { isActive: true },
-      orderBy: { order: "asc" }
-    });
+    const banners = await responseCache.getOrSet("banners:public", 60_000, () =>
+      prisma.banner.findMany({
+        where: { isActive: true },
+        orderBy: { order: "asc" }
+      })
+    );
+    res.setHeader("Cache-Control", "public, max-age=60, stale-while-revalidate=300");
     res.json(banners);
   } catch (error) {
     console.error("Error fetching banners:", error);
@@ -47,6 +50,7 @@ bannerRouter.post("/", authenticateJwt, requireAdmin, async (req, res) => {
         isActive: isActive !== undefined ? isActive : true
       }
     });
+    responseCache.invalidatePrefix("banners:");
     res.status(201).json(banner);
   } catch (error) {
     console.error("Error creating banner:", error);
@@ -69,6 +73,7 @@ bannerRouter.put("/:id", authenticateJwt, requireAdmin, async (req, res) => {
         isActive: isActive !== undefined ? isActive : undefined
       }
     });
+    responseCache.invalidatePrefix("banners:");
     res.json(banner);
   } catch (error) {
     console.error("Error updating banner:", error);
@@ -82,6 +87,7 @@ bannerRouter.delete("/:id", authenticateJwt, requireAdmin, async (req, res) => {
     await prisma.banner.delete({
       where: { id: req.params.id }
     });
+    responseCache.invalidatePrefix("banners:");
     res.status(204).send();
   } catch (error) {
     console.error("Error deleting banner:", error);

@@ -8,9 +8,10 @@ interface RichTextEditorProps {
   value: string;
   onChange: (content: string) => void;
   placeholder?: string;
+  compact?: boolean;
 }
 
-const RichTextEditor = ({ value, onChange, placeholder }: RichTextEditorProps) => {
+const RichTextEditor = ({ value, onChange, placeholder, compact = false }: RichTextEditorProps) => {
   const quillRef = useRef<any>(null);
 
   const imageHandler = () => {
@@ -65,22 +66,34 @@ const RichTextEditor = ({ value, onChange, placeholder }: RichTextEditorProps) =
   };
 
   const modules = useMemo(() => ({
-    toolbar: {
-      container: [
-        [{ header: [1, 2, 3, 4, 5, 6, false] }],
-        ["bold", "italic", "underline", "strike"],
-        [{ list: "ordered" }, { list: "bullet" }],
-        [{ color: [] }, { background: [] }],
-        ["blockquote", "code-block"],
-        [{ align: [] }],
-        ["link", "image"],
-        ["clean"],
-      ],
-      handlers: {
-        image: imageHandler,
-      },
-    },
-  }), []);
+    toolbar: compact
+      ? {
+          container: [
+            ["bold", "italic", "underline", "strike"],
+            [{ list: "ordered" }, { list: "bullet" }],
+            [{ indent: "-1" }, { indent: "+1" }],
+            [{ color: [] }, { background: [] }],
+            [{ align: [] }],
+            ["clean"],
+          ],
+        }
+      : {
+          container: [
+            [{ header: [1, 2, 3, 4, 5, 6, false] }],
+            ["bold", "italic", "underline", "strike"],
+            [{ list: "ordered" }, { list: "bullet" }],
+            [{ indent: "-1" }, { indent: "+1" }],
+            [{ color: [] }, { background: [] }],
+            ["blockquote", "code-block"],
+            [{ align: [] }],
+            ["link", "image"],
+            ["clean"],
+          ],
+          handlers: {
+            image: imageHandler,
+          },
+        },
+  }), [compact]);
 
   const formats = [
     "header",
@@ -119,7 +132,7 @@ const RichTextEditor = ({ value, onChange, placeholder }: RichTextEditorProps) =
   );
 
   return (
-    <div className="bg-white rounded-lg overflow-hidden border border-surface-variant focus-within:border-primary transition-colors">
+    <div className={`bg-white rounded-xl overflow-hidden border border-stone-200 focus-within:border-primary transition-colors ${compact ? "rte-compact" : ""}`}>
       <ReactQuill
         forwardedRef={quillRef}
         theme="snow"
@@ -128,7 +141,7 @@ const RichTextEditor = ({ value, onChange, placeholder }: RichTextEditorProps) =
         modules={modules}
         formats={formats}
         placeholder={placeholder || "Nhập nội dung bài viết..."}
-        className="min-h-[400px] h-auto"
+        className={compact ? "min-h-[120px] h-auto" : "min-h-[400px] h-auto"}
       />
       <style jsx global>{`
         .ql-container {
@@ -137,6 +150,9 @@ const RichTextEditor = ({ value, onChange, placeholder }: RichTextEditorProps) =
           font-family: inherit;
           font-size: 0.875rem;
           min-height: 350px;
+        }
+        .rte-compact .ql-container {
+          min-height: 95px;
         }
         .ql-toolbar {
           border-top-left-radius: 0.5rem;
@@ -148,6 +164,10 @@ const RichTextEditor = ({ value, onChange, placeholder }: RichTextEditorProps) =
         }
         .ql-editor {
           min-height: 350px;
+          line-height: 1.75;
+        }
+        .rte-compact .ql-editor {
+          min-height: 95px;
         }
         .ql-editor.ql-blank::before {
           color: #94a3b8;

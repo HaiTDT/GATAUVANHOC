@@ -20,7 +20,7 @@ export class AiService {
   private getModel() {
     const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY || "");
     return genAI.getGenerativeModel({
-      model: "gemini-2.5-flash",
+      model: process.env.GEMINI_CHAT_MODEL || "gemini-3.5-flash-lite",
       tools: [
         {
           functionDeclarations: [searchLessonsDeclaration],
