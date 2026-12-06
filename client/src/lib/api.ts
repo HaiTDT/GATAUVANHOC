@@ -251,6 +251,8 @@ export type ExamAttemptState = {
   violationLimit: number;
   countedEvents: string[];
   remainingSeconds: number;
+  previousAttemptSubmitted?: boolean;
+  previousAttemptForced?: boolean;
   serverNow: string;
 };
 
@@ -271,6 +273,7 @@ export type ExamEventResponse = {
   autoSubmit: boolean;
   counted: boolean;
   status?: ExamAttemptStatus;
+  submission?: ExamSubmitResult | null;
 };
 
 export type ExamSubmitResult = {
@@ -286,6 +289,11 @@ export type ExamSubmitResult = {
   status: SubmissionStatus;
   isLate: boolean;
   submittedAt: string;
+  answeredMcCount?: number;
+  totalMcCount?: number;
+  answeredEssayCount?: number;
+  totalEssayCount?: number;
+  wasAutoSubmitted?: boolean;
   mcReview: Array<{
     questionId: string;
     prompt: string;
@@ -993,12 +1001,36 @@ export const api = {
     });
   },
 
-  recordExamEvent(id: string, attemptToken: string, type: string, details?: string) {
+  recordExamEvent(
+    id: string,
+    attemptToken: string,
+    type: string,
+    details?: string,
+    draft?: {
+      studentName: string;
+      className: string;
+      mcAnswers: Record<string, number>;
+      essayAnswers: Record<string, string[]>;
+    }
+  ) {
+    // Respect Chromium's 64KB keepalive body ceiling: attach full answer snapshot whenever it fits
+    let safeDraft = draft;
+    if (safeDraft) {
+      try {
+        const approxBytes = new TextEncoder().encode(JSON.stringify(safeDraft)).length;
+        if (approxBytes > 52_000) {
+          safeDraft = undefined;
+        }
+      } catch {
+        safeDraft = undefined;
+      }
+    }
+
     return apiRequest<ExamEventResponse>(`/api/exams/${id}/attempts/events`, {
       method: "POST",
       keepalive: true,
       headers: { "X-Exam-Attempt-Token": attemptToken },
-      body: { attemptToken, type, details }
+      body: { attemptToken, type, details, draft: safeDraft }
     });
   },
 
@@ -1010,12 +1042,27 @@ export const api = {
       attemptToken?: string | null;
       mcAnswers: Record<string, number>;
       essayAnswers: Record<string, string[]>;
-    }
+    },
+    options?: { keepalive?: boolean }
   ) {
+    const payload = { ...body, attemptToken: body.attemptToken || undefined };
+    let useKeepalive = Boolean(options?.keepalive);
+    if (useKeepalive) {
+      try {
+        const approxBytes = new TextEncoder().encode(JSON.stringify(payload)).length;
+        if (approxBytes > 58_000) {
+          useKeepalive = false;
+        }
+      } catch {
+        useKeepalive = false;
+      }
+    }
+
     return apiRequest<ExamSubmitResult>(`/api/exams/${id}/submit`, {
       method: "POST",
+      keepalive: useKeepalive,
       headers: body.attemptToken ? { "X-Exam-Attempt-Token": body.attemptToken } : undefined,
-      body: { ...body, attemptToken: body.attemptToken || undefined }
+      body: payload
     });
   },
 

@@ -274,6 +274,95 @@ export function gradeExamSubmission(
   };
 }
 
+function buildSubmissionResultPayload(
+  exam: {
+    examMode: ExamMode;
+    showAnswersAfterSubmit: boolean;
+    questions: Array<{
+      id: string;
+      kind: ExamQuestionKind;
+      prompt: string;
+      options: unknown;
+      correctIndex: number | null;
+      explanation: string | null;
+    }>;
+  },
+  submission: {
+    id: string;
+    studentName: string;
+    className: string;
+    mcScore: number;
+    mcMaxScore: number;
+    essayScore: number | null;
+    essayMaxScore: number;
+    totalScore: number | null;
+    maxScore: number;
+    status: SubmissionStatus;
+    isLate: boolean;
+    submittedAt: Date;
+    answers: Array<{
+      questionId: string;
+      selectedIndex: number | null;
+      isCorrect: boolean | null;
+      stepResponses: unknown;
+    }>;
+  },
+  wasAutoSubmitted: boolean
+) {
+  const canRevealAnswers = exam.showAnswersAfterSubmit && exam.examMode === ExamMode.PRACTICE;
+  const answerMap = new Map(submission.answers.map((a) => [a.questionId, a]));
+
+  const mcQuestions = exam.questions.filter((q) => q.kind === ExamQuestionKind.MC);
+  const essayQuestions = exam.questions.filter((q) => q.kind === ExamQuestionKind.ESSAY);
+
+  const answeredMcCount = mcQuestions.filter((q) => {
+    const ans = answerMap.get(q.id);
+    return ans?.selectedIndex !== null && ans?.selectedIndex !== undefined;
+  }).length;
+
+  const answeredEssayCount = essayQuestions.filter((q) => {
+    const ans = answerMap.get(q.id);
+    const steps = Array.isArray(ans?.stepResponses) ? ans!.stepResponses : [];
+    return steps.some((s) => String(s ?? "").trim().length > 0);
+  }).length;
+
+  const mcReview = canRevealAnswers
+    ? mcQuestions.map((q) => {
+        const ans = answerMap.get(q.id);
+        return {
+          questionId: q.id,
+          prompt: q.prompt,
+          options: Array.isArray(q.options) ? q.options : [],
+          selectedIndex: ans?.selectedIndex ?? null,
+          correctIndex: q.correctIndex,
+          isCorrect: Boolean(ans?.isCorrect),
+          explanation: q.explanation ?? ""
+        };
+      })
+    : null;
+
+  return {
+    submissionId: submission.id,
+    studentName: submission.studentName,
+    className: submission.className,
+    mcScore: submission.mcScore,
+    mcMaxScore: submission.mcMaxScore,
+    essayScore: submission.essayScore,
+    essayMaxScore: submission.essayMaxScore,
+    totalScore: submission.totalScore,
+    maxScore: submission.maxScore,
+    status: submission.status,
+    isLate: submission.isLate,
+    submittedAt: submission.submittedAt,
+    answeredMcCount,
+    totalMcCount: mcQuestions.length,
+    answeredEssayCount,
+    totalEssayCount: essayQuestions.length,
+    wasAutoSubmitted,
+    mcReview
+  };
+}
+
 function serializeQuestionForStudent(q: any) {
   return {
     id: q.id,
@@ -454,6 +543,14 @@ export const examService = {
       attempt = null;
     }
 
+    let previousAttemptSubmitted = false;
+    let previousAttemptForced = false;
+
+    if (attempt && attempt.status === ExamAttemptStatus.SUBMITTED) {
+      previousAttemptSubmitted = true;
+      previousAttemptForced = Boolean(attempt.forcedAt);
+    }
+
     if (!attempt || attempt.status === ExamAttemptStatus.SUBMITTED) {
       let defaultName: string | null = null;
       if (user) {
@@ -499,6 +596,8 @@ export const examService = {
       violationLimit: exam.violationLimit,
       countedEvents: countedTypes,
       remainingSeconds,
+      previousAttemptSubmitted,
+      previousAttemptForced,
       serverNow: new Date().toISOString()
     };
   },
@@ -580,17 +679,43 @@ export const examService = {
     };
   },
 
-  async recordAttemptEvent(examId: string, token: string, eventType: string, details = "") {
+  async recordAttemptEvent(
+    examId: string,
+    token: string,
+    eventType: string,
+    details = "",
+    draft?: {
+      studentName?: string;
+      className?: string;
+      mcAnswers?: Record<string, unknown>;
+      essayAnswers?: Record<string, unknown>;
+    },
+    user?: { id: string; role: string }
+  ) {
     if (!ALLOWED_EXAM_EVENTS.has(eventType)) {
       throw new HttpError("Loại sự kiện không hợp lệ.", 400);
     }
 
-    const exam = await prisma.exam.findUnique({ where: { id: examId } });
+    const exam = await prisma.exam.findUnique({
+      where: { id: examId },
+      include: {
+        questions: {
+          orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }]
+        }
+      }
+    });
     if (!exam) {
       throw new HttpError("Không tìm thấy đề kiểm tra.", 404);
     }
     if (exam.examMode !== ExamMode.STRICT) {
-      return { ok: true, violations: 0, limit: exam.violationLimit, autoSubmit: false, counted: false };
+      return {
+        ok: true,
+        violations: 0,
+        limit: exam.violationLimit,
+        autoSubmit: false,
+        counted: false,
+        submission: null
+      };
     }
 
     const countedTypes = countedEventTypesForExam(exam);
@@ -601,6 +726,29 @@ export const examService = {
         throw new HttpError("Phiên làm bài không hợp lệ.", 403);
       }
 
+      if (attempt.status === ExamAttemptStatus.SUBMITTED) {
+        const existingSubmission = attempt.submissionId
+          ? await tx.examSubmission.findUnique({
+              where: { id: attempt.submissionId },
+              include: { answers: true }
+            })
+          : null;
+        const violations = await tx.examEvent.count({
+          where: { attemptId: attempt.id, type: { in: countedTypes } }
+        });
+        return {
+          ok: true,
+          status: attempt.status,
+          violations,
+          limit: exam.violationLimit,
+          autoSubmit: Boolean(attempt.forcedAt),
+          counted: false,
+          submission: existingSubmission
+            ? buildSubmissionResultPayload(exam, existingSubmission, Boolean(attempt.forcedAt))
+            : null
+        };
+      }
+
       if (attempt.status !== ExamAttemptStatus.ACTIVE && attempt.status !== ExamAttemptStatus.FORCED) {
         return {
           ok: false,
@@ -608,7 +756,8 @@ export const examService = {
           violations: 0,
           limit: exam.violationLimit,
           autoSubmit: false,
-          counted: false
+          counted: false,
+          submission: null
         };
       }
 
@@ -643,14 +792,97 @@ export const examService = {
 
       const autoSubmit = Boolean(exam.autoSubmit && violations >= exam.violationLimit);
 
-      if (autoSubmit && attempt.status === ExamAttemptStatus.ACTIVE) {
-        await tx.examAttempt.update({
-          where: { id: attempt.id },
-          data: {
-            status: ExamAttemptStatus.FORCED,
-            forcedAt: now
+      if (autoSubmit) {
+        // Atomically save and grade every answer the student has completed so far!
+        // Even if the student closed the tab immediately, this single keepalive request
+        // persists all completed MC and Essay answers without needing a 2nd HTTP call.
+        if (draft && typeof draft === "object") {
+          const graded = gradeExamSubmission(
+            exam,
+            exam.questions,
+            draft.mcAnswers || {},
+            draft.essayAnswers || {}
+          );
+
+          const studentName =
+            String(draft.studentName || attempt.studentName || "Học sinh")
+              .trim()
+              .slice(0, 100) || "Học sinh";
+          const className =
+            String(draft.className || attempt.className || "Chưa ghi lớp")
+              .trim()
+              .slice(0, 60) || "Chưa ghi lớp";
+
+          let isLate = false;
+          if (attempt.startedAt) {
+            const elapsedMs = now.getTime() - attempt.startedAt.getTime();
+            const allowedMs = (exam.minutes * 60 + SERVER_GRACE_SECONDS) * 1000;
+            isLate = elapsedMs > allowedMs;
           }
-        });
+
+          const created = await tx.examSubmission.create({
+            data: {
+              examId: exam.id,
+              userId: user?.id ?? attempt.userId ?? null,
+              studentName,
+              className,
+              mcScore: graded.mcScore,
+              mcMaxScore: graded.mcMaxScore,
+              essayScore: graded.essayScore,
+              essayMaxScore: graded.essayMaxScore,
+              totalScore: graded.totalScore,
+              maxScore: graded.maxScore,
+              status: graded.status,
+              isLate,
+              submittedAt: now,
+              gradedAt: graded.gradedAt,
+              answers: {
+                create: graded.answerRows.map((row) => ({
+                  questionId: row.questionId,
+                  selectedIndex: row.selectedIndex,
+                  isCorrect: row.isCorrect,
+                  stepResponses: row.stepResponses ?? undefined,
+                  pointsEarned: row.pointsEarned
+                }))
+              }
+            },
+            include: {
+              answers: true
+            }
+          });
+
+          await tx.examAttempt.update({
+            where: { id: attempt.id },
+            data: {
+              status: ExamAttemptStatus.SUBMITTED,
+              forcedAt: attempt.forcedAt ?? now,
+              submittedAt: now,
+              submissionId: created.id,
+              studentName,
+              className
+            }
+          });
+
+          return {
+            ok: true,
+            status: ExamAttemptStatus.SUBMITTED,
+            violations,
+            limit: exam.violationLimit,
+            autoSubmit: true,
+            counted: countedTypes.includes(eventType),
+            submission: buildSubmissionResultPayload(exam, created, true)
+          };
+        }
+
+        if (attempt.status === ExamAttemptStatus.ACTIVE) {
+          await tx.examAttempt.update({
+            where: { id: attempt.id },
+            data: {
+              status: ExamAttemptStatus.FORCED,
+              forcedAt: now
+            }
+          });
+        }
       }
 
       return {
@@ -658,7 +890,8 @@ export const examService = {
         violations,
         limit: exam.violationLimit,
         autoSubmit,
-        counted: countedTypes.includes(eventType)
+        counted: countedTypes.includes(eventType),
+        submission: null
       };
     });
   },
@@ -700,7 +933,7 @@ export const examService = {
 
     const submittedAt = new Date();
 
-    const submission = await prisma.$transaction(async (tx) => {
+    const { submission, wasAutoSubmitted } = await prisma.$transaction(async (tx) => {
       let attempt = null;
       if (exam.examMode === ExamMode.STRICT) {
         if (!payload.attemptToken) {
@@ -713,6 +946,17 @@ export const examService = {
           throw new HttpError("Phiên làm bài không hợp lệ.", 403);
         }
         if (attempt.status === ExamAttemptStatus.SUBMITTED) {
+          // If this exact attempt was just auto-submitted moments ago by a tab-leave event,
+          // return that saved submission cleanly instead of failing with a duplicate 409 error.
+          if (attempt.submissionId) {
+            const existing = await tx.examSubmission.findUnique({
+              where: { id: attempt.submissionId },
+              include: { answers: true }
+            });
+            if (existing) {
+              return { submission: existing, wasAutoSubmitted: Boolean(attempt.forcedAt) };
+            }
+          }
           throw new HttpError("Bài thi này đã được nộp. Không thể nộp lần hai.", 409);
         }
         if (!attempt.startedAt) {
@@ -723,6 +967,15 @@ export const examService = {
           where: { examId, token: payload.attemptToken }
         });
         if (attempt?.status === ExamAttemptStatus.SUBMITTED) {
+          if (attempt.submissionId) {
+            const existing = await tx.examSubmission.findUnique({
+              where: { id: attempt.submissionId },
+              include: { answers: true }
+            });
+            if (existing) {
+              return { submission: existing, wasAutoSubmitted: Boolean(attempt.forcedAt) };
+            }
+          }
           throw new HttpError("Bài thi này đã được nộp.", 409);
         }
       }
@@ -789,44 +1042,10 @@ export const examService = {
         });
       }
 
-      return created;
+      return { submission: created, wasAutoSubmitted: Boolean(attempt?.forcedAt) };
     });
 
-    const canRevealAnswers = exam.showAnswersAfterSubmit && exam.examMode === ExamMode.PRACTICE;
-    const answerMap = new Map(submission.answers.map((a) => [a.questionId, a]));
-
-    const mcReview = canRevealAnswers
-      ? exam.questions
-          .filter((q) => q.kind === ExamQuestionKind.MC)
-          .map((q) => {
-            const ans = answerMap.get(q.id);
-            return {
-              questionId: q.id,
-              prompt: q.prompt,
-              options: Array.isArray(q.options) ? q.options : [],
-              selectedIndex: ans?.selectedIndex ?? null,
-              correctIndex: q.correctIndex,
-              isCorrect: Boolean(ans?.isCorrect),
-              explanation: q.explanation ?? ""
-            };
-          })
-      : null;
-
-    return {
-      submissionId: submission.id,
-      studentName: submission.studentName,
-      className: submission.className,
-      mcScore: submission.mcScore,
-      mcMaxScore: submission.mcMaxScore,
-      essayScore: submission.essayScore,
-      essayMaxScore: submission.essayMaxScore,
-      totalScore: submission.totalScore,
-      maxScore: submission.maxScore,
-      status: submission.status,
-      isLate: submission.isLate,
-      submittedAt: submission.submittedAt,
-      mcReview
-    };
+    return buildSubmissionResultPayload(exam, submission, wasAutoSubmitted);
   },
 
   // -------- ADMIN / TEACHER --------

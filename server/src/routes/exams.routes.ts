@@ -86,7 +86,7 @@ examRouter.post("/:id/attempts/start", optionalAuthenticateJwt, async (req, res)
   }
 });
 
-// Record proctoring event
+// Record proctoring event (optionally carries draft snapshot so auto-submit persists all completed answers atomically)
 examRouter.post("/:id/attempts/events", optionalAuthenticateJwt, async (req, res) => {
   try {
     const token =
@@ -95,7 +95,24 @@ examRouter.post("/:id/attempts/events", optionalAuthenticateJwt, async (req, res
       "";
     const type = String(req.body?.type || "").slice(0, 50);
     const details = String(req.body?.details || "").slice(0, 300);
-    const result = await examService.recordAttemptEvent(req.params.id, token, type, details);
+    const rawDraft = req.body?.draft;
+    const draft =
+      rawDraft && typeof rawDraft === "object"
+        ? {
+            studentName: rawDraft.studentName,
+            className: rawDraft.className,
+            mcAnswers: rawDraft.mcAnswers,
+            essayAnswers: rawDraft.essayAnswers
+          }
+        : undefined;
+    const result = await examService.recordAttemptEvent(
+      req.params.id,
+      token,
+      type,
+      details,
+      draft,
+      req.user
+    );
     return res.json(result);
   } catch (error) {
     return handleError(res, error, "Không thể ghi nhận sự kiện kiểm tra.");

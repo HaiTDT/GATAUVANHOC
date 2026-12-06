@@ -105,6 +105,89 @@ export default function TakeExamPage() {
   const draftStorageKey = `gatau_exam_draft_${examId}`;
   const tokenStorageKey = `gatau_exam_attempt_${examId}`;
 
+  const getLatestAnswersSnapshot = useCallback(() => {
+    let fallbackDraft: Partial<SavedDraft> | null = null;
+    try {
+      const raw = window.localStorage.getItem(draftStorageKey);
+      if (raw) fallbackDraft = JSON.parse(raw) as SavedDraft;
+    } catch {
+      fallbackDraft = null;
+    }
+
+    const mergedMc: Record<string, number> = {
+      ...(fallbackDraft?.mcAnswers || {}),
+      ...mcAnswersRef.current
+    };
+
+    const mergedEssay: Record<string, string[]> = {
+      ...(fallbackDraft?.essayAnswers || {})
+    };
+    for (const [qId, steps] of Object.entries(essayAnswersRef.current)) {
+      const prevSteps = mergedEssay[qId] || [];
+      const maxLen = Math.max(prevSteps.length, steps.length);
+      mergedEssay[qId] = Array.from({ length: maxLen }, (_, idx) =>
+        steps[idx] !== undefined ? steps[idx] : prevSteps[idx] || ""
+      );
+    }
+
+    return {
+      studentName: studentNameRef.current.trim() || fallbackDraft?.studentName?.trim() || "",
+      className: classNameRef.current.trim() || fallbackDraft?.className?.trim() || "",
+      mcAnswers: mergedMc,
+      essayAnswers: mergedEssay
+    };
+  }, [draftStorageKey]);
+
+  const flushDraftToStorage = useCallback(() => {
+    if (resultRef.current) return;
+    const hasAnyInput =
+      Boolean(studentNameRef.current.trim()) ||
+      Boolean(classNameRef.current.trim()) ||
+      Object.keys(mcAnswersRef.current).length > 0 ||
+      Object.keys(essayAnswersRef.current).length > 0;
+    if (!hasAnyInput) return;
+
+    try {
+      const nowStr = new Date().toLocaleTimeString("vi-VN", {
+        hour: "2-digit",
+        minute: "2-digit",
+        second: "2-digit"
+      });
+      const payload: SavedDraft = {
+        studentName: studentNameRef.current,
+        className: classNameRef.current,
+        mcAnswers: mcAnswersRef.current,
+        essayAnswers: essayAnswersRef.current,
+        savedAt: nowStr
+      };
+      window.localStorage.setItem(draftStorageKey, JSON.stringify(payload));
+      setDraftSavedAt(nowStr);
+    } catch {
+      // Ignore storage quota errors
+    }
+  }, [draftStorageKey]);
+
+  const applySubmissionResult = useCallback(
+    (res: ExamSubmitResult) => {
+      resultRef.current = res;
+      setResult(res);
+      setActive(false);
+
+      try {
+        window.localStorage.removeItem(draftStorageKey);
+        window.localStorage.removeItem(tokenStorageKey);
+        window.sessionStorage.removeItem(tokenStorageKey);
+      } catch {
+        // Ignore
+      }
+
+      if (document.fullscreenElement) {
+        document.exitFullscreen().catch(() => {});
+      }
+    },
+    [draftStorageKey, tokenStorageKey]
+  );
+
   const mcQuestions = useMemo(
     () => (exam ? exam.questions.filter((q) => q.kind === "MC") : []),
     [exam]
@@ -128,15 +211,27 @@ export default function TakeExamPage() {
         setExam(examData);
         setRemainingSeconds(examData.minutes * 60);
 
-        // Restore local draft if any
+        // Restore local draft if any (sync both React state AND refs immediately)
         try {
           const rawDraft = window.localStorage.getItem(draftStorageKey);
           if (rawDraft) {
             const parsed = JSON.parse(rawDraft) as SavedDraft;
-            if (parsed.studentName) setStudentName(parsed.studentName);
-            if (parsed.className) setClassName(parsed.className);
-            if (parsed.mcAnswers) setMcAnswers(parsed.mcAnswers);
-            if (parsed.essayAnswers) setEssayAnswers(parsed.essayAnswers);
+            if (parsed.studentName) {
+              studentNameRef.current = parsed.studentName;
+              setStudentName(parsed.studentName);
+            }
+            if (parsed.className) {
+              classNameRef.current = parsed.className;
+              setClassName(parsed.className);
+            }
+            if (parsed.mcAnswers) {
+              mcAnswersRef.current = parsed.mcAnswers;
+              setMcAnswers(parsed.mcAnswers);
+            }
+            if (parsed.essayAnswers) {
+              essayAnswersRef.current = parsed.essayAnswers;
+              setEssayAnswers(parsed.essayAnswers);
+            }
             if (parsed.savedAt) setDraftSavedAt(parsed.savedAt);
           }
         } catch {
@@ -144,13 +239,21 @@ export default function TakeExamPage() {
         }
 
         if (user?.fullName) {
-          setStudentName((prev) => prev || user.fullName || "");
+          setStudentName((prev) => {
+            const next = prev || user.fullName || "";
+            studentNameRef.current = next;
+            return next;
+          });
         } else if (user) {
           api
             .getProfile()
             .then((profile) => {
               if (mounted && profile?.fullName) {
-                setStudentName((prev) => prev || profile.fullName || "");
+                setStudentName((prev) => {
+                  const next = prev || profile.fullName || "";
+                  studentNameRef.current = next;
+                  return next;
+                });
               }
             })
             .catch(() => {});
@@ -163,21 +266,56 @@ export default function TakeExamPage() {
         }
 
         if (examData.examMode === "STRICT") {
-          const savedToken = window.sessionStorage.getItem(tokenStorageKey);
+          const savedToken =
+            window.localStorage.getItem(tokenStorageKey) ||
+            window.sessionStorage.getItem(tokenStorageKey);
           const attemptState = await api.initExamAttempt(examId, savedToken);
           if (!mounted) return;
 
-          window.sessionStorage.setItem(tokenStorageKey, attemptState.attemptToken);
+          try {
+            window.localStorage.setItem(tokenStorageKey, attemptState.attemptToken);
+            window.sessionStorage.setItem(tokenStorageKey, attemptState.attemptToken);
+          } catch {
+            // Ignore storage errors
+          }
           attemptTokenRef.current = attemptState.attemptToken;
           setAttempt(attemptState);
           setViolations(attemptState.violations);
           serverOffsetMsRef.current = Date.parse(attemptState.serverNow) - Date.now();
 
           if (attemptState.studentName) {
-            setStudentName((prev) => prev || attemptState.studentName);
+            setStudentName((prev) => {
+              const next = prev || attemptState.studentName;
+              studentNameRef.current = next;
+              return next;
+            });
           }
           if (attemptState.className) {
-            setClassName((prev) => prev || attemptState.className);
+            setClassName((prev) => {
+              const next = prev || attemptState.className;
+              classNameRef.current = next;
+              return next;
+            });
+          }
+
+          if (attemptState.previousAttemptSubmitted) {
+            // The prior tab-closed attempt was already auto-submitted and saved on the server!
+            // Clear stale draft answers from that completed attempt and inform the student.
+            mcAnswersRef.current = {};
+            essayAnswersRef.current = {};
+            setMcAnswers({});
+            setEssayAnswers({});
+            setDraftSavedAt(null);
+            try {
+              window.localStorage.removeItem(draftStorageKey);
+            } catch {
+              // Ignore
+            }
+            setWarningMsg(
+              attemptState.previousAttemptForced
+                ? "Phiên làm bài trước của em đã được tự động nộp và lưu đầy đủ các câu đã làm khi rời tab."
+                : "Phiên làm bài trước của em đã được nộp thành công."
+            );
           }
 
           if (attemptState.status === "ACTIVE" || attemptState.status === "FORCED") {
@@ -213,46 +351,24 @@ export default function TakeExamPage() {
     };
   }, [examId, user, authLoading, draftStorageKey, tokenStorageKey]);
 
-  // Auto-save draft to localStorage
+  // Auto-save draft to localStorage (fast 250ms debounce for typing; MC clicks flush instantly)
   useEffect(() => {
     if (!exam || result) return;
-    const hasAnyInput =
-      Boolean(studentName.trim()) ||
-      Boolean(className.trim()) ||
-      Object.keys(mcAnswers).length > 0 ||
-      Object.keys(essayAnswers).length > 0;
-    if (!hasAnyInput) return;
-
     const timer = window.setTimeout(() => {
-      try {
-        const nowStr = new Date().toLocaleTimeString("vi-VN", {
-          hour: "2-digit",
-          minute: "2-digit",
-          second: "2-digit"
-        });
-        const payload: SavedDraft = {
-          studentName,
-          className,
-          mcAnswers,
-          essayAnswers,
-          savedAt: nowStr
-        };
-        window.localStorage.setItem(draftStorageKey, JSON.stringify(payload));
-        setDraftSavedAt(nowStr);
-      } catch {
-        // Ignore storage quota errors
-      }
-    }, 500);
+      flushDraftToStorage();
+    }, 250);
 
     return () => window.clearTimeout(timer);
-  }, [exam, result, studentName, className, mcAnswers, essayAnswers, draftStorageKey]);
+  }, [exam, result, studentName, className, mcAnswers, essayAnswers, flushDraftToStorage]);
 
   const performSubmit = useCallback(
     async (isForced = false) => {
       if (!exam || submittingRef.current || resultRef.current) return;
 
-      const finalName = studentNameRef.current.trim();
-      const finalClass = classNameRef.current.trim();
+      flushDraftToStorage();
+      const snapshot = getLatestAnswersSnapshot();
+      const finalName = snapshot.studentName;
+      const finalClass = snapshot.className;
 
       if (!isForced && (!finalName || !finalClass)) {
         setError("Vui lòng nhập đầy đủ Họ tên và Lớp trước khi nộp bài.");
@@ -266,28 +382,19 @@ export default function TakeExamPage() {
       setError("");
 
       try {
-        const res = await api.submitExam(exam.id, {
-          studentName: finalName || "Học sinh",
-          className: finalClass || "Chưa ghi lớp",
-          attemptToken: attemptTokenRef.current,
-          mcAnswers: mcAnswersRef.current,
-          essayAnswers: essayAnswersRef.current
-        });
+        const res = await api.submitExam(
+          exam.id,
+          {
+            studentName: finalName || "Học sinh",
+            className: finalClass || "Chưa ghi lớp",
+            attemptToken: attemptTokenRef.current,
+            mcAnswers: snapshot.mcAnswers,
+            essayAnswers: snapshot.essayAnswers
+          },
+          { keepalive: isForced || document.hidden }
+        );
 
-        resultRef.current = res;
-        setResult(res);
-        setActive(false);
-
-        try {
-          window.localStorage.removeItem(draftStorageKey);
-          window.sessionStorage.removeItem(tokenStorageKey);
-        } catch {
-          // Ignore
-        }
-
-        if (document.fullscreenElement) {
-          document.exitFullscreen().catch(() => {});
-        }
+        applySubmissionResult(res);
       } catch (err: any) {
         submittingRef.current = false;
         setError(err?.message || "Không thể nộp bài. Vui lòng thử lại.");
@@ -295,7 +402,7 @@ export default function TakeExamPage() {
         setSubmitting(false);
       }
     },
-    [exam, draftStorageKey, tokenStorageKey]
+    [exam, flushDraftToStorage, getLatestAnswersSnapshot, applySubmissionResult]
   );
 
   // Server-synced countdown clock
@@ -332,7 +439,7 @@ export default function TakeExamPage() {
     return () => window.clearInterval(interval);
   }, [exam, result, performSubmit]);
 
-  // Report proctoring event with 1.7s per-type throttle
+  // Report proctoring event with 1.7s per-type throttle + atomic answer snapshot
   const reportEvent = useCallback(
     async (type: string) => {
       if (!exam || exam.examMode !== "STRICT") return;
@@ -344,27 +451,38 @@ export default function TakeExamPage() {
       if (now - (lastEventMapRef.current.get(type) || 0) < 1700) return;
       lastEventMapRef.current.set(type, now);
 
+      // Persist draft locally first and include latest completed answers in the keepalive request
+      // so if this violation triggers autoSubmit (even when closing the tab), every answered
+      // MC & Essay question is saved atomically in a single request.
+      flushDraftToStorage();
+      const snapshot = getLatestAnswersSnapshot();
+
       try {
-        const res = await api.recordExamEvent(exam.id, token, type);
+        const res = await api.recordExamEvent(exam.id, token, type, "", snapshot);
         setViolations(res.violations || 0);
 
-        if (res.autoSubmit) {
+        if (res.submission) {
           setWarningMsg(
-            `Đã đạt giới hạn ${exam.violationLimit} vi phạm. Hệ thống đang tự động nộp bài.`
+            `Đã đạt giới hạn ${exam.violationLimit} vi phạm. Hệ thống đã tự động nộp bài và lưu toàn bộ các câu em đã làm.`
+          );
+          applySubmissionResult(res.submission);
+        } else if (res.autoSubmit) {
+          setWarningMsg(
+            `Đã đạt giới hạn ${exam.violationLimit} vi phạm. Hệ thống đang tự động nộp bài và lưu các câu em đã làm...`
           );
           performSubmit(true);
         } else if (res.counted) {
           setWarningMsg(
-            `Cảnh báo: đã ghi nhận ${res.violations}/${exam.violationLimit} vi phạm. Nếu có sự cố, hãy báo giáo viên.`
+            `Cảnh báo: đã ghi nhận ${res.violations}/${exam.violationLimit} vi phạm. Các câu em đã làm vẫn đang được tự động lưu nháp.`
           );
         }
       } catch {
         setWarningMsg(
-          "Mất kết nối khi ghi nhận hoạt động kiểm tra. Hãy kiểm tra mạng và báo giáo viên nếu cần."
+          "Mất kết nối khi ghi nhận hoạt động kiểm tra. Các câu em đã làm vẫn được lưu nháp trên máy; hãy kiểm tra mạng và báo giáo viên nếu cần."
         );
       }
     },
-    [exam, performSubmit]
+    [exam, flushDraftToStorage, getLatestAnswersSnapshot, applySubmissionResult, performSubmit]
   );
 
   // Browser proctoring event listeners (clean React mount/unmount)
@@ -372,30 +490,46 @@ export default function TakeExamPage() {
     if (!exam || result) return;
 
     const onBeforeUnload = (e: BeforeUnloadEvent) => {
+      flushDraftToStorage();
       if (!submittingRef.current && activeRef.current) {
         e.preventDefault();
         e.returnValue = "";
       }
     };
+    const onPageHide = () => {
+      flushDraftToStorage();
+      if (exam.examMode === "STRICT" && activeRef.current && !submittingRef.current && !resultRef.current) {
+        reportEvent("tab_hidden");
+      }
+    };
     window.addEventListener("beforeunload", onBeforeUnload);
+    window.addEventListener("pagehide", onPageHide);
 
     if (exam.examMode !== "STRICT") {
       return () => {
         window.removeEventListener("beforeunload", onBeforeUnload);
+        window.removeEventListener("pagehide", onPageHide);
       };
     }
 
     const onVisibilityChange = () => {
-      if (document.hidden) reportEvent("tab_hidden");
+      if (document.hidden) {
+        flushDraftToStorage();
+        reportEvent("tab_hidden");
+      }
     };
     const onBlur = () => {
-      if (activeRef.current && !document.hidden) reportEvent("window_blur");
+      if (activeRef.current && !document.hidden) {
+        flushDraftToStorage();
+        reportEvent("window_blur");
+      }
     };
     const onFullscreenChange = () => {
       if (document.fullscreenElement) {
         fullscreenSeenRef.current = true;
       } else if (fullscreenSeenRef.current) {
         fullscreenSeenRef.current = false;
+        flushDraftToStorage();
         reportEvent("fullscreen_exit");
       }
     };
@@ -430,6 +564,7 @@ export default function TakeExamPage() {
 
     return () => {
       window.removeEventListener("beforeunload", onBeforeUnload);
+      window.removeEventListener("pagehide", onPageHide);
       document.removeEventListener("visibilitychange", onVisibilityChange);
       window.removeEventListener("blur", onBlur);
       document.removeEventListener("fullscreenchange", onFullscreenChange);
@@ -437,7 +572,7 @@ export default function TakeExamPage() {
       document.removeEventListener("copy", onCopy, true);
       document.removeEventListener("contextmenu", onContextMenu, true);
     };
-  }, [exam, result, reportEvent]);
+  }, [exam, result, reportEvent, flushDraftToStorage]);
 
   const handleStartStrictExam = async () => {
     if (!exam || startPending || active) return;
@@ -578,10 +713,35 @@ export default function TakeExamPage() {
             </p>
           </div>
 
+          {result.wasAutoSubmitted && (
+            <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs font-semibold leading-relaxed">
+              Bài thi đã được hệ thống <b>tự động nộp</b> do vượt giới hạn vi phạm rời tab/thao tác.
+              Toàn bộ các câu em đã làm trước thời điểm nộp bài đã được lưu đầy đủ gửi tới giáo viên.
+            </div>
+          )}
+
           {result.isLate && (
             <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs font-semibold">
               Lưu ý: Bài nộp ghi nhận vượt quá thời lượng quy định và đã được đánh dấu để giáo viên
               xem xét.
+            </div>
+          )}
+
+          {(typeof result.totalMcCount === "number" ||
+            typeof result.totalEssayCount === "number") && (
+            <div className="flex flex-wrap justify-center gap-2 text-xs font-bold">
+              {(result.totalMcCount ?? 0) > 0 && (
+                <span className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800">
+                  <span className="material-symbols-outlined text-sm">task_alt</span>
+                  Đã lưu {result.answeredMcCount ?? 0}/{result.totalMcCount} câu trắc nghiệm
+                </span>
+              )}
+              {(result.totalEssayCount ?? 0) > 0 && (
+                <span className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800">
+                  <span className="material-symbols-outlined text-sm">edit_note</span>
+                  Đã lưu {result.answeredEssayCount ?? 0}/{result.totalEssayCount} câu tự luận
+                </span>
+              )}
             </div>
           )}
 
@@ -917,7 +1077,11 @@ export default function TakeExamPage() {
                   required
                   maxLength={100}
                   value={studentName}
-                  onChange={(e) => setStudentName(e.target.value)}
+                  onChange={(e) => {
+                    const nextVal = e.target.value;
+                    studentNameRef.current = nextVal;
+                    setStudentName(nextVal);
+                  }}
                   placeholder="Nhập họ và tên đầy đủ"
                   className="w-full px-4 py-2.5 rounded-xl border border-stone-200 bg-stone-50 text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
                 />
@@ -931,7 +1095,11 @@ export default function TakeExamPage() {
                   required
                   maxLength={60}
                   value={className}
-                  onChange={(e) => setClassName(e.target.value)}
+                  onChange={(e) => {
+                    const nextVal = e.target.value;
+                    classNameRef.current = nextVal;
+                    setClassName(nextVal);
+                  }}
                   placeholder="Ví dụ: 9A1"
                   className="w-full px-4 py-2.5 rounded-xl border border-stone-200 bg-stone-50 text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
                 />
@@ -992,9 +1160,12 @@ export default function TakeExamPage() {
                                 type="radio"
                                 name={`mc_${q.id}`}
                                 checked={selected}
-                                onChange={() =>
-                                  setMcAnswers((prev) => ({ ...prev, [q.id]: optIdx }))
-                                }
+                                onChange={() => {
+                                  const nextMc = { ...mcAnswersRef.current, [q.id]: optIdx };
+                                  mcAnswersRef.current = nextMc;
+                                  setMcAnswers(nextMc);
+                                  flushDraftToStorage();
+                                }}
                                 className="mt-1 accent-primary"
                               />
                               <span className="text-sm leading-relaxed whitespace-pre-line">
@@ -1076,11 +1247,11 @@ export default function TakeExamPage() {
                                 value={val}
                                 onChange={(e) => {
                                   const nextVal = e.target.value;
-                                  setEssayAnswers((prev) => {
-                                    const arr = [...(prev[q.id] || steps.map(() => ""))];
-                                    arr[sIdx] = nextVal;
-                                    return { ...prev, [q.id]: arr };
-                                  });
+                                  const arr = [...(essayAnswersRef.current[q.id] || steps.map(() => ""))];
+                                  arr[sIdx] = nextVal;
+                                  const nextEssay = { ...essayAnswersRef.current, [q.id]: arr };
+                                  essayAnswersRef.current = nextEssay;
+                                  setEssayAnswers(nextEssay);
                                 }}
                                 placeholder="Em viết câu trả lời vào đây..."
                                 className="w-full px-4 py-3 rounded-xl border border-stone-200 bg-stone-50/70 text-sm leading-relaxed focus:bg-white focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary resize-y"
