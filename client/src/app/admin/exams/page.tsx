@@ -215,7 +215,6 @@ export default function AdminExamsPage() {
               </thead>
               <tbody className="divide-y divide-stone-100 text-sm">
                 {filtered.map((exam) => {
-                  const locked = exam.submissionsCount > 0;
                   const isBusy = busyId === exam.id;
 
                   return (
@@ -271,21 +270,17 @@ export default function AdminExamsPage() {
 
                       <td className="py-4 px-5 text-right">
                         <div className="flex flex-wrap items-center justify-end gap-2 text-xs font-bold">
-                          {!locked ? (
-                            <Link
-                              href={`/admin/exams/${exam.id}/edit`}
-                              className="px-2.5 py-1.5 rounded-lg bg-pearl/70 text-primary hover:bg-pearl"
-                            >
-                              ✏️ Sửa đề
-                            </Link>
-                          ) : (
-                            <span
-                              title="Đề đã có bài nộp nên bị khóa sửa để bảo vệ kết quả chấm. Dùng nút Nhân bản để tạo bản mới."
-                              className="px-2.5 py-1.5 rounded-lg bg-stone-100 text-stone-400 cursor-not-allowed"
-                            >
-                              🔒 Khóa sửa
-                            </span>
-                          )}
+                          <Link
+                            href={`/admin/exams/${exam.id}/edit`}
+                            title={
+                              exam.submissionsCount > 0
+                                ? `Chỉnh sửa đề (đã có ${exam.submissionsCount} bài nộp — các bài cũ vẫn được giữ nguyên)`
+                                : "Chỉnh sửa nội dung, câu hỏi và cấu hình đề"
+                            }
+                            className="px-2.5 py-1.5 rounded-lg bg-pearl/70 text-primary hover:bg-pearl"
+                          >
+                            ✏️ Sửa đề
+                          </Link>
 
                           <button
                             type="button"

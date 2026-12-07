@@ -95,3 +95,16 @@ export function cleanPlainExcerpt(text?: string | null): string {
     .replace(/\s+/g, " ")
     .trim();
 }
+
+/**
+ * Cleans Google Docs / Word / Quill inline non-breaking spaces (&nbsp; / \u00A0) between words
+ * so Vietnamese words wrap naturally at word boundaries instead of splitting mid-word or overflowing,
+ * while preserving intentional leading multi-space indentation in poems (e.g. thơ lục bát).
+ */
+export function normalizeExamRichHtml(html?: string | null): string {
+  if (!html) return "";
+  return String(html)
+    .replace(/&nbsp;/gi, "\u00A0")
+    .replace(/(<p[^>]*>)\u00A0(<\/p>)/gi, "$1<br>$2")
+    .replace(/(?<!\u00A0)\u00A0(?!\u00A0)/g, " ");
+}

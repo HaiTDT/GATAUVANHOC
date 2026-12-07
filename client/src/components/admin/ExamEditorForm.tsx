@@ -11,6 +11,7 @@ import {
 } from "@/lib/api";
 import RichTextEditor from "@/components/admin/RichTextEditor";
 import { ErrorMessage } from "@/components/ui";
+import { normalizeExamRichHtml } from "@/lib/article-utils";
 
 const OPTION_LETTERS = ["A", "B", "C", "D"];
 
@@ -21,6 +22,7 @@ interface ExamEditorFormProps {
 }
 
 type EditableQuestion = {
+  id?: string;
   localId: string;
   kind: "MC" | "ESSAY";
   prompt: string;
@@ -62,6 +64,7 @@ function toEditableQuestions(questions?: ExamQuestion[]): EditableQuestion[] {
   }
 
   return questions.map((q) => ({
+    id: q.id,
     localId: nextLocalId(),
     kind: q.kind,
     prompt: q.prompt || "",
@@ -125,9 +128,19 @@ export default function ExamEditorForm({
   );
   // Mount only ONE Quill rich-text editor at a time for question prompts (huge typing & render speedup!)
   const [activePromptId, setActivePromptId] = useState<string | null>(null);
+  const [regradeSubmissions, setRegradeSubmissions] = useState(false);
 
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+
+  const hasSubmissions = Boolean(isEdit && initialExam && initialExam.submissionsCount > 0);
+  const originalQuestionIds = new Set(
+    (initialExam?.questions || []).map((q) => q.id).filter(Boolean)
+  );
+  const keptQuestionIds = new Set(questions.map((q) => q.id).filter(Boolean));
+  const removedExistingCount = Array.from(originalQuestionIds).filter(
+    (id) => !keptQuestionIds.has(id)
+  ).length;
 
   const mcCount = questions.filter((q) => q.kind === "MC").length;
   const essayCount = questions.filter((q) => q.kind === "ESSAY").length;
@@ -222,6 +235,13 @@ export default function ExamEditorForm({
       }
     }
 
+    if (hasSubmissions && removedExistingCount > 0) {
+      const ok = window.confirm(
+        `Đề này đã có ${initialExam!.submissionsCount} bài nộp. Cô đang xóa ${removedExistingCount} câu hỏi cũ — phần trả lời của học sinh cho các câu bị xóa này sẽ bị gỡ bỏ (các câu còn lại vẫn giữ nguyên). Cô có chắc muốn lưu không?`
+      );
+      if (!ok) return;
+    }
+
     setSaving(true);
     try {
       const payload = {
@@ -241,7 +261,9 @@ export default function ExamEditorForm({
         blockCopy,
         requireFullscreen,
         autoSubmit,
+        regradeSubmissions: hasSubmissions ? regradeSubmissions : false,
         questions: questions.map((q, idx) => ({
+          id: q.id,
           kind: q.kind,
           prompt: q.prompt,
           options: q.kind === "MC" ? q.options.map((o) => o.trim()) : undefined,
@@ -681,10 +703,10 @@ export default function ExamEditorForm({
                         setActivePromptId(q.localId);
                       }
                     }}
-                    className="w-full min-h-[58px] px-4 py-3 rounded-xl border border-stone-200 bg-white text-sm text-stone-800 hover:border-primary/60 cursor-text transition-colors exam-rich"
+                    className="w-full min-w-0 overflow-hidden min-h-[58px] px-4 py-3 rounded-xl border border-stone-200 bg-white text-sm text-stone-800 hover:border-primary/60 cursor-text transition-colors exam-rich"
                   >
                     {q.prompt && q.prompt.replace(/<[^>]+>/g, "").trim() ? (
-                      <div dangerouslySetInnerHTML={{ __html: q.prompt }} />
+                      <div dangerouslySetInnerHTML={{ __html: normalizeExamRichHtml(q.prompt) }} />
                     ) : (
                       <span className="text-stone-400">
                         Nhấn vào đây để nhập nội dung câu hỏi (hỗ trợ in đậm, nghiêng, màu chữ...)
@@ -852,6 +874,36 @@ export default function ExamEditorForm({
           ))}
         </div>
 
+        {/* Regrade & warning panel when editing an exam with existing submissions */}
+        {hasSubmissions && (
+          <div className="pt-4 border-t border-stone-100 space-y-3">
+            {removedExistingCount > 0 && (
+              <div className="p-3.5 rounded-xl bg-red-50 border border-red-200 text-xs text-red-800 font-medium leading-relaxed">
+                Lưu ý: Cô đang xóa <b>{removedExistingCount} câu hỏi cũ</b>. Khi lưu, phần trả lời
+                của học sinh ứng với các câu hỏi bị xóa sẽ không còn hiển thị trong bài nộp cũ (các
+                câu giữ lại vẫn nguyên vẹn).
+              </div>
+            )}
+            <label className="flex items-start gap-3 p-3.5 rounded-xl bg-amber-50/70 border border-amber-200 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={regradeSubmissions}
+                onChange={(e) => setRegradeSubmissions(e.target.checked)}
+                className="w-4 h-4 mt-0.5 accent-primary"
+              />
+              <div>
+                <span className="text-sm font-bold text-amber-950 block">
+                  Tự động chấm lại điểm trắc nghiệm cho {initialExam!.submissionsCount} bài đã nộp
+                </span>
+                <span className="text-xs text-amber-900/80">
+                  Bật mục này nếu cô vừa sửa đáp án đúng hoặc thang điểm trắc nghiệm. Điểm tự luận
+                  và nhận xét giáo viên đã chấm vẫn được giữ nguyên.
+                </span>
+              </div>
+            </label>
+          </div>
+        )}
+
         {/* Bottom quick-add buttons */}
         <div className="flex flex-wrap items-center justify-between gap-3 pt-4 border-t border-stone-100">
           <div className="flex gap-2">
@@ -879,7 +931,7 @@ export default function ExamEditorForm({
             {saving
               ? "Đang lưu..."
               : isEdit
-              ? "Lưu chỉnh sửa"
+              ? "Lưu thay đổi đề kiểm tra"
               : "Lưu đề (chưa công bố) →"}
           </button>
         </div>

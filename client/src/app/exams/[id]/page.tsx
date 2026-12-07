@@ -11,6 +11,7 @@ import {
 } from "@/lib/api";
 import { useAuth } from "@/components/AuthProvider";
 import { ErrorMessage } from "@/components/ui";
+import { normalizeExamRichHtml } from "@/lib/article-utils";
 
 const OPTION_LETTERS = ["A", "B", "C", "D"];
 
@@ -126,11 +127,15 @@ const ExamReadingPanel = memo(function ExamReadingPanel({
   readingNotes?: string | null;
   protectSelection: boolean;
 }) {
-  const isPoem = useMemo(() => looksLikePoemHtml(readingContent), [readingContent]);
+  const normalizedHtml = useMemo(
+    () => normalizeExamRichHtml(readingContent),
+    [readingContent]
+  );
+  const isPoem = useMemo(() => looksLikePoemHtml(normalizedHtml), [normalizedHtml]);
 
   return (
     <aside
-      className={`exam-protected-zone bg-white rounded-2xl p-6 md:p-7 border border-stone-200/80 shadow-sm lg:sticky lg:top-28 lg:max-h-[calc(100vh-8rem)] lg:overflow-y-auto ${
+      className={`exam-protected-zone min-w-0 bg-white rounded-2xl p-6 md:p-7 border border-stone-200/80 shadow-sm lg:sticky lg:top-28 lg:max-h-[calc(100vh-8rem)] lg:overflow-y-auto overflow-x-hidden ${
         protectSelection ? "select-none" : ""
       }`}
     >
@@ -143,12 +148,12 @@ const ExamReadingPanel = memo(function ExamReadingPanel({
         <p className="font-bold text-stone-800 text-sm mb-4">{sourceAttribution}</p>
       )}
 
-      {readingContent ? (
+      {normalizedHtml ? (
         <div
           className={`font-serif text-[16px] leading-[1.9] text-stone-800 exam-rich ${
             isPoem ? "exam-poem" : ""
           }`}
-          dangerouslySetInnerHTML={{ __html: readingContent }}
+          dangerouslySetInnerHTML={{ __html: normalizedHtml }}
         />
       ) : (
         <p className="text-sm text-stone-400 italic">Đề này không có văn bản đọc hiểu kèm theo.</p>
@@ -919,11 +924,11 @@ export default function TakeExamPage() {
                       : "bg-red-50/40 border-red-200"
                   }`}
                 >
-                  <div className="flex items-start gap-2 mb-3">
+                  <div className="flex items-start gap-2 mb-3 min-w-0">
                     <span className="font-bold text-stone-900 shrink-0">Câu {idx + 1}.</span>
                     <div
-                      className="text-stone-900 font-semibold exam-rich"
-                      dangerouslySetInnerHTML={{ __html: item.prompt }}
+                      className="flex-1 min-w-0 text-stone-900 font-semibold exam-rich"
+                      dangerouslySetInnerHTML={{ __html: normalizeExamRichHtml(item.prompt) }}
                     />
                   </div>
                   <div className="grid grid-cols-1 gap-2 text-sm">
@@ -1053,7 +1058,7 @@ export default function TakeExamPage() {
         />
 
         {/* Right Interactive Exam Column */}
-        <div className="space-y-6">
+        <div className="space-y-6 min-w-0">
           {/* Strict Mode Gate / Status Banner */}
           {strict && (
             <section className="rounded-2xl p-6 border-2 border-amber-400/80 bg-amber-50/70 space-y-3">
@@ -1200,17 +1205,17 @@ export default function TakeExamPage() {
                   return (
                     <section
                       key={q.id}
-                      className={`exam-protected-zone bg-white rounded-2xl p-6 border border-stone-200/80 shadow-sm space-y-4 ${
+                      className={`exam-protected-zone min-w-0 overflow-hidden bg-white rounded-2xl p-6 border border-stone-200/80 shadow-sm space-y-4 ${
                         strict && exam.blockCopy && active ? "select-none" : ""
                       }`}
                     >
-                      <div className="flex items-start gap-2.5">
+                      <div className="flex items-start gap-2.5 min-w-0">
                         <span className="inline-flex items-center justify-center w-7 h-7 rounded-lg bg-pearl text-primary font-bold text-xs shrink-0 mt-0.5">
                           {idx + 1}
                         </span>
                         <div
-                          className="font-semibold text-stone-900 text-[15px] leading-relaxed exam-rich"
-                          dangerouslySetInnerHTML={{ __html: q.prompt }}
+                          className="flex-1 min-w-0 font-semibold text-stone-900 text-[15px] leading-relaxed exam-rich"
+                          dangerouslySetInnerHTML={{ __html: normalizeExamRichHtml(q.prompt) }}
                         />
                       </div>
 
@@ -1274,10 +1279,10 @@ export default function TakeExamPage() {
                   return (
                     <section
                       key={q.id}
-                      className="exam-protected-zone bg-white rounded-2xl p-6 border border-stone-200/80 shadow-sm space-y-5"
+                      className="exam-protected-zone min-w-0 overflow-hidden bg-white rounded-2xl p-6 border border-stone-200/80 shadow-sm space-y-5"
                     >
                       <div
-                        className={`flex items-start gap-2.5 ${
+                        className={`flex items-start gap-2.5 min-w-0 ${
                           strict && exam.blockCopy && active ? "select-none" : ""
                         }`}
                       >
@@ -1285,8 +1290,8 @@ export default function TakeExamPage() {
                           {qNum}
                         </span>
                         <div
-                          className="font-semibold text-stone-900 text-[15px] leading-relaxed exam-rich"
-                          dangerouslySetInnerHTML={{ __html: q.prompt }}
+                          className="flex-1 min-w-0 font-semibold text-stone-900 text-[15px] leading-relaxed exam-rich"
+                          dangerouslySetInnerHTML={{ __html: normalizeExamRichHtml(q.prompt) }}
                         />
                       </div>
 

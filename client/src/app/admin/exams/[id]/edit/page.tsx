@@ -69,37 +69,43 @@ export default function AdminEditExamPage() {
 
       <ErrorMessage message={error} />
 
-      {exam && exam.submissionsCount > 0 ? (
-        <div className="max-w-2xl bg-white rounded-2xl p-8 border border-amber-200 shadow-sm space-y-4">
-          <div className="flex items-center gap-3 text-amber-800">
-            <span className="material-symbols-outlined text-3xl">lock</span>
-            <h2 className="font-headline font-bold text-lg">Đề đã khóa chỉnh sửa</h2>
+      {exam && exam.submissionsCount > 0 && (
+        <div className="max-w-5xl bg-amber-50/80 rounded-2xl p-5 border border-amber-200/90 flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div className="flex items-start gap-3">
+            <span className="material-symbols-outlined text-2xl text-amber-700 shrink-0 mt-0.5">
+              warning
+            </span>
+            <div className="space-y-1">
+              <h2 className="font-headline font-bold text-sm text-amber-950">
+                Đề này đã có {exam.submissionsCount} bài nộp của học sinh
+              </h2>
+              <p className="text-xs text-amber-900/90 leading-relaxed">
+                Cô vẫn có thể chỉnh sửa tiêu đề, văn bản đọc hiểu, câu hỏi, đáp án, thời gian và
+                cấu hình thi bình thường — hệ thống giữ nguyên các câu trả lời đã nộp (trừ những
+                câu hỏi cô xóa hẳn). Nếu muốn giữ bản gốc riêng, cô có thể nhân bản thành đề mới.
+              </p>
+            </div>
           </div>
-          <p className="text-sm text-stone-600 leading-relaxed">
-            Đề <b>{exam.title}</b> hiện đã có <b>{exam.submissionsCount} bài nộp</b> của học sinh
-            nên hệ thống khóa sửa câu hỏi, đáp án và cấu hình thi nhằm bảo vệ tính chính xác của kết
-            quả đã chấm.
-          </p>
-          <div className="flex flex-wrap gap-3 pt-2">
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
             <button
               type="button"
               disabled={cloning}
               onClick={handleDuplicateAndEdit}
-              className="px-5 py-2.5 rounded-xl bg-primary text-white text-sm font-bold shadow hover:bg-primary/90 disabled:opacity-50"
+              className="px-4 py-2 rounded-xl bg-white border border-amber-300 text-amber-900 text-xs font-bold hover:bg-amber-100/70 disabled:opacity-50"
             >
-              {cloning ? "Đang nhân bản..." : "Nhân bản thành đề mới để chỉnh sửa"}
+              {cloning ? "Đang nhân bản..." : "Nhân bản thành đề mới"}
             </button>
             <Link
               href={`/admin/exams/${exam.id}/submissions`}
-              className="px-5 py-2.5 rounded-xl border border-stone-200 text-stone-700 text-sm font-bold hover:bg-stone-50"
+              className="px-4 py-2 rounded-xl bg-white border border-stone-200 text-stone-700 text-xs font-bold hover:bg-stone-50"
             >
-              Xem danh sách bài nộp
+              Xem {exam.submissionsCount} bài nộp
             </Link>
           </div>
         </div>
-      ) : (
-        exam && <ExamEditorForm initialExam={exam} />
       )}
+
+      {exam && <ExamEditorForm initialExam={exam} />}
     </div>
   );
 }

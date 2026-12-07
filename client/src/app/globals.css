@@ -9,7 +9,7 @@
 body {
   margin: 0;
   @apply bg-background text-on-surface font-body antialiased selection:bg-primary-fixed selection:text-on-primary-fixed;
-  word-break: keep-all;
+  word-break: normal;
   overflow-wrap: break-word;
   text-rendering: optimizeLegibility;
 }
@@ -405,6 +405,19 @@ body {
 }
 
 /* Sanitized rich text inside Exam reading passages and prompts */
+.exam-rich {
+  min-width: 0;
+  max-width: 100%;
+  word-break: normal;
+  overflow-wrap: break-word;
+  white-space: normal;
+}
+.exam-rich * {
+  max-width: 100%;
+  box-sizing: border-box;
+  overflow-wrap: break-word;
+  word-break: normal;
+}
 .exam-rich p,
 .exam-rich div {
   margin: 0 0 0.7rem;

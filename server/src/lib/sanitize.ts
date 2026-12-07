@@ -43,11 +43,23 @@ const ALLOWED_CLASSES: sanitizeHtml.IOptions["allowedClasses"] = {
   "*": [/^ql-(?:align|indent|size|font)-[a-z0-9-]+$/]
 };
 
+/**
+ * Replaces single Google Docs / Quill non-breaking spaces (&nbsp; / \u00A0) between words
+ * with regular breakable spaces so Vietnamese syllables never split mid-word or overflow cards,
+ * while preserving intentional runs of 2+ leading spaces used for poetry indentation (e.g. lục bát).
+ */
+export function normalizeInlineNbsp(html: string): string {
+  return String(html ?? "")
+    .replace(/&nbsp;/gi, "\u00A0")
+    .replace(/(<p[^>]*>)\u00A0(<\/p>)/gi, "$1<br>$2")
+    .replace(/(?<!\u00A0)\u00A0(?!\u00A0)/g, " ");
+}
+
 export function sanitizeRichHtml(value: unknown, maxLength = 40000): string {
   const raw = String(value ?? "").trim().slice(0, maxLength);
   if (!raw) return "";
 
-  return sanitizeHtml(raw, {
+  const sanitized = sanitizeHtml(raw, {
     allowedTags: ALLOWED_TAGS,
     allowedAttributes: {
       p: ["style", "class"],
@@ -66,6 +78,8 @@ export function sanitizeRichHtml(value: unknown, maxLength = 40000): string {
     allowedClasses: ALLOWED_CLASSES,
     disallowedTagsMode: "discard"
   }).trim();
+
+  return normalizeInlineNbsp(sanitized);
 }
 
 export function stripHtmlToText(value: unknown): string {

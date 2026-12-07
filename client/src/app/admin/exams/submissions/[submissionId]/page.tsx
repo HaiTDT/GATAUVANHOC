@@ -5,6 +5,7 @@ import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { api, type AdminExamSubmissionDetail } from "@/lib/api";
 import { ErrorMessage } from "@/components/ui";
+import { normalizeExamRichHtml } from "@/lib/article-utils";
 
 const OPTION_LETTERS = ["A", "B", "C", "D"];
 
@@ -186,14 +187,14 @@ export default function AdminExamSubmissionDetailPage() {
                     : "bg-red-50/40 border-red-200"
                 }`}
               >
-                <div className="flex items-start justify-between gap-3 mb-2">
-                  <div className="flex items-start gap-2">
+                <div className="flex items-start justify-between gap-3 mb-2 min-w-0">
+                  <div className="flex items-start gap-2 flex-1 min-w-0">
                     <span className="font-bold text-sm text-stone-900 shrink-0">
                       Câu {idx + 1}.
                     </span>
                     <div
-                      className="text-sm font-semibold text-stone-900 exam-rich"
-                      dangerouslySetInnerHTML={{ __html: q.prompt }}
+                      className="flex-1 min-w-0 text-sm font-semibold text-stone-900 exam-rich"
+                      dangerouslySetInnerHTML={{ __html: normalizeExamRichHtml(q.prompt) }}
                     />
                   </div>
                   <span
@@ -248,13 +249,13 @@ export default function AdminExamSubmissionDetailPage() {
                 key={q.id}
                 className="bg-white rounded-2xl p-6 border border-stone-200 shadow-sm space-y-4"
               >
-                <div className="flex items-start gap-2.5 border-b border-stone-100 pb-3">
+                <div className="flex items-start gap-2.5 border-b border-stone-100 pb-3 min-w-0">
                   <span className="inline-flex items-center justify-center w-7 h-7 rounded-lg bg-primary text-white text-xs font-bold shrink-0">
                     {qNum}
                   </span>
                   <div
-                    className="font-bold text-stone-900 text-base exam-rich"
-                    dangerouslySetInnerHTML={{ __html: q.prompt }}
+                    className="flex-1 min-w-0 font-bold text-stone-900 text-base exam-rich"
+                    dangerouslySetInnerHTML={{ __html: normalizeExamRichHtml(q.prompt) }}
                   />
                 </div>
 

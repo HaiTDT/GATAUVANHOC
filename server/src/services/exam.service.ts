@@ -31,6 +31,7 @@ export interface EssayStep {
 }
 
 export interface NormalizedQuestionInput {
+  id?: string;
   kind: ExamQuestionKind;
   prompt: string;
   options: string[] | null;
@@ -66,6 +67,7 @@ export function normalizeQuestionsPayload(rawQuestions: unknown): NormalizedQues
     const prompt = sanitizeRichHtml(q.prompt, 8000);
     if (!stripHtmlToText(prompt)) continue;
 
+    const id = typeof q.id === "string" && q.id.trim().length > 0 ? q.id.trim().slice(0, 64) : undefined;
     const kindRaw = String(q.kind || "").toUpperCase();
     const parsedPoints =
       q.points !== undefined && q.points !== null && q.points !== "" && Number.isFinite(Number(q.points))
@@ -82,6 +84,7 @@ export function normalizeQuestionsPayload(rawQuestions: unknown): NormalizedQues
       const explanation = String(q.explanation ?? "").trim().slice(0, 1000) || null;
 
       cleaned.push({
+        id,
         kind: ExamQuestionKind.MC,
         prompt,
         options,
@@ -110,6 +113,7 @@ export function normalizeQuestionsPayload(rawQuestions: unknown): NormalizedQues
       if (steps.length === 0) continue;
 
       cleaned.push({
+        id,
         kind: ExamQuestionKind.ESSAY,
         prompt,
         options: null,
@@ -1156,69 +1160,188 @@ export const examService = {
 
   async updateExam(examId: string, body: Record<string, unknown>) {
     const normalized = normalizeExamPayload(body);
+    const regradeSubmissions = Boolean(body.regradeSubmissions);
 
-    return prisma.$transaction(async (tx) => {
-      const existing = await tx.exam.findUnique({
-        where: { id: examId },
-        include: { _count: { select: { submissions: true } } }
-      });
-
-      if (!existing) {
-        throw new HttpError("Không tìm thấy đề kiểm tra.", 404);
-      }
-
-      if (existing._count.submissions > 0) {
-        throw new HttpError(
-          "Đề đã có bài nộp nên bị khóa sửa để bảo vệ kết quả chấm. Hãy dùng nút Nhân bản đề để tạo bản mới.",
-          409
-        );
-      }
-
-      await tx.examQuestion.deleteMany({ where: { examId } });
-
-      const updated = await tx.exam.update({
-        where: { id: examId },
-        data: {
-          title: normalized.title,
-          categoryLabel: normalized.categoryLabel,
-          sourceAttribution: normalized.sourceAttribution,
-          readingNotes: normalized.readingNotes,
-          readingContent: normalized.readingContent,
-          minutes: normalized.minutes,
-          examMode: normalized.examMode,
-          allowGuest: normalized.allowGuest,
-          showAnswersAfterSubmit: normalized.showAnswersAfterSubmit,
-          mcMaxScore: normalized.mcMaxScore,
-          essayMaxScore: normalized.essayMaxScore,
-          violationLimit: normalized.violationLimit,
-          blockPaste: normalized.blockPaste,
-          blockCopy: normalized.blockCopy,
-          requireFullscreen: normalized.requireFullscreen,
-          autoSubmit: normalized.autoSubmit,
-          questions: {
-            create: normalized.questions.map((q) => ({
-              kind: q.kind,
-              prompt: q.prompt,
-              options: q.options ?? undefined,
-              correctIndex: q.correctIndex,
-              explanation: q.explanation,
-              steps: q.steps ? (q.steps as unknown as any) : undefined,
-              points: q.points,
-              sortOrder: q.sortOrder
-            }))
+    return prisma.$transaction(
+      async (tx) => {
+        const existing = await tx.exam.findUnique({
+          where: { id: examId },
+          include: {
+            _count: { select: { submissions: true } },
+            questions: { select: { id: true } }
           }
-        },
-        include: {
-          questions: { orderBy: { sortOrder: "asc" } }
-        }
-      });
+        });
 
-      return {
-        ...updated,
-        submissionsCount: 0,
-        questions: updated.questions.map(serializeQuestionForAdmin)
-      };
-    });
+        if (!existing) {
+          throw new HttpError("Không tìm thấy đề kiểm tra.", 404);
+        }
+
+        const existingIds = new Set(existing.questions.map((q) => q.id));
+        const keptIds = new Set<string>();
+
+        const updatedExam = await tx.exam.update({
+          where: { id: examId },
+          data: {
+            title: normalized.title,
+            categoryLabel: normalized.categoryLabel,
+            sourceAttribution: normalized.sourceAttribution,
+            readingNotes: normalized.readingNotes,
+            readingContent: normalized.readingContent,
+            minutes: normalized.minutes,
+            examMode: normalized.examMode,
+            allowGuest: normalized.allowGuest,
+            showAnswersAfterSubmit: normalized.showAnswersAfterSubmit,
+            mcMaxScore: normalized.mcMaxScore,
+            essayMaxScore: normalized.essayMaxScore,
+            violationLimit: normalized.violationLimit,
+            blockPaste: normalized.blockPaste,
+            blockCopy: normalized.blockCopy,
+            requireFullscreen: normalized.requireFullscreen,
+            autoSubmit: normalized.autoSubmit
+          }
+        });
+
+        // Upsert questions in place so existing ExamSubmissionAnswer rows stay intact!
+        for (const q of normalized.questions) {
+          const data = {
+            kind: q.kind,
+            prompt: q.prompt,
+            options: q.options ?? undefined,
+            correctIndex: q.correctIndex,
+            explanation: q.explanation,
+            steps: q.steps ? (q.steps as unknown as any) : undefined,
+            points: q.points,
+            sortOrder: q.sortOrder
+          };
+
+          if (q.id && existingIds.has(q.id) && !keptIds.has(q.id)) {
+            keptIds.add(q.id);
+            await tx.examQuestion.update({
+              where: { id: q.id },
+              data
+            });
+          } else {
+            await tx.examQuestion.create({
+              data: {
+                examId,
+                ...data
+              }
+            });
+          }
+        }
+
+        // Delete ONLY questions explicitly removed by the teacher
+        const removedIds = Array.from(existingIds).filter((id) => !keptIds.has(id));
+        if (removedIds.length > 0) {
+          await tx.examQuestion.deleteMany({
+            where: { examId, id: { in: removedIds } }
+          });
+        }
+
+        const updatedQuestions = await tx.examQuestion.findMany({
+          where: { examId },
+          orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }]
+        });
+
+        let regradedCount = 0;
+
+        // Optionally regrade MC scores for existing submissions when answer key / max scores changed
+        if (regradeSubmissions && existing._count.submissions > 0) {
+          const mcQuestions = updatedQuestions.filter((q) => q.kind === ExamQuestionKind.MC);
+          const essayQuestions = updatedQuestions.filter((q) => q.kind === ExamQuestionKind.ESSAY);
+          const mcMaxScore = mcQuestions.length > 0 ? normalized.mcMaxScore : 0;
+          const essayMaxScore = essayQuestions.length > 0 ? normalized.essayMaxScore : 0;
+          const maxScore = roundScore(mcMaxScore + essayMaxScore);
+
+          const allMcHaveCustomPoints =
+            mcQuestions.length > 0 &&
+            mcQuestions.every((q) => typeof q.points === "number" && q.points > 0);
+          const totalCustomMcWeight = allMcHaveCustomPoints
+            ? mcQuestions.reduce((sum, q) => sum + Number(q.points || 0), 0)
+            : 0;
+
+          const mcMap = new Map(mcQuestions.map((q) => [q.id, q]));
+
+          const submissions = await tx.examSubmission.findMany({
+            where: { examId },
+            include: { answers: true }
+          });
+
+          for (const sub of submissions) {
+            let mcScoreRaw = 0;
+
+            for (const ans of sub.answers) {
+              const mcQ = mcMap.get(ans.questionId);
+              if (!mcQ) continue;
+
+              const isCorrect =
+                ans.selectedIndex !== null && ans.selectedIndex === mcQ.correctIndex;
+              let pointsEarned = 0;
+              if (isCorrect && mcQuestions.length > 0) {
+                if (allMcHaveCustomPoints && totalCustomMcWeight > 0) {
+                  pointsEarned = (Number(mcQ.points) / totalCustomMcWeight) * mcMaxScore;
+                } else {
+                  pointsEarned = mcMaxScore / mcQuestions.length;
+                }
+                mcScoreRaw += pointsEarned;
+              }
+
+              const roundedPoints = roundScore(pointsEarned);
+              if (ans.isCorrect !== isCorrect || ans.pointsEarned !== roundedPoints) {
+                await tx.examSubmissionAnswer.update({
+                  where: { id: ans.id },
+                  data: { isCorrect, pointsEarned: roundedPoints }
+                });
+              }
+            }
+
+            const newMcScore = roundScore(Math.min(mcMaxScore, mcScoreRaw));
+            const hasEssay = essayQuestions.length > 0;
+            let newEssayScore = sub.essayScore;
+            let newTotalScore: number | null = null;
+            let newStatus = sub.status;
+            let newGradedAt = sub.gradedAt;
+
+            if (!hasEssay) {
+              newEssayScore = 0;
+              newTotalScore = newMcScore;
+              newStatus = SubmissionStatus.GRADED;
+              newGradedAt = sub.gradedAt ?? new Date();
+            } else if (newEssayScore !== null) {
+              newEssayScore = roundScore(Math.min(newEssayScore, essayMaxScore));
+              newTotalScore = roundScore(newMcScore + newEssayScore);
+              newStatus = SubmissionStatus.GRADED;
+            } else {
+              newTotalScore = null;
+              newStatus = SubmissionStatus.PENDING;
+            }
+
+            await tx.examSubmission.update({
+              where: { id: sub.id },
+              data: {
+                mcScore: newMcScore,
+                mcMaxScore,
+                essayScore: newEssayScore,
+                essayMaxScore,
+                totalScore: newTotalScore,
+                maxScore,
+                status: newStatus,
+                gradedAt: newGradedAt
+              }
+            });
+            regradedCount++;
+          }
+        }
+
+        return {
+          ...updatedExam,
+          submissionsCount: existing._count.submissions,
+          regradedCount,
+          questions: updatedQuestions.map(serializeQuestionForAdmin)
+        };
+      },
+      { timeout: 20000 }
+    );
   },
 
   async togglePublishExam(examId: string) {
